@@ -64,10 +64,10 @@ export function Dialog({ title, onClose, children }: DialogProps) {
       className="sheet flex-col overflow-hidden rounded-t-2xl bg-surface text-ink open:flex sm:rounded-2xl"
     >
       <header className="flex items-center justify-between gap-3 py-2 pr-2 pl-5">
-        <h2 id={titleId} className="text-xl font-bold">
+        <h2 id={titleId} className="line-clamp-2 min-w-0 text-xl font-bold wrap-anywhere">
           {title}
         </h2>
-        <button type="button" onClick={onClose} aria-label="Fechar" className="pressable grid size-12 place-items-center rounded-full">
+        <button type="button" onClick={onClose} aria-label="Fechar" className="pressable grid size-12 shrink-0 place-items-center rounded-full">
           <X aria-hidden />
         </button>
       </header>
