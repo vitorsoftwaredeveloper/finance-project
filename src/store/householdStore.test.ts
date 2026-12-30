@@ -1,0 +1,88 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { addItem, saveExpense } from "../domain/changes";
+import { newHousehold } from "../domain/household";
+import { parse, serialize } from "./householdFile";
+
+const sample = () =>
+  saveExpense({ id: "1", date: "2027-01-10", cents: 4_200, category: "mercado", note: "feira" })(
+    addItem({
+      name: "Luz",
+      direction: "out",
+      category: "casa",
+      dueDay: 15,
+      schedule: { kind: "monthly" },
+      startMonth: "2027-01",
+      cents: 18_000,
+    })(newHousehold("2027-01-02", 45_000)),
+  );
+
+const openApp = () => {
+  vi.resetModules();
+  return import("./householdStore");
+};
+
+const stored = () => {
+  const file = parse(localStorage.getItem("meu-mes") ?? "");
+  return file.ok ? file.household : null;
+};
+
+beforeEach(() => localStorage.clear());
+
+it("restores exactly what was exported", () => {
+  const household = sample();
+  expect(parse(serialize(household, "2027-01-12"))).toEqual({
+    ok: true,
+    household,
+    savedOn: "2027-01-12",
+  });
+});
+
+it.each([
+  ["", "unreadable"],
+  ["{ broken", "unreadable"],
+  ['{"app":"other","version":1,"savedOn":"2027-01-01"}', "unreadable"],
+  ['{"app":"meu-mes","version":1,"savedOn":"2027-01-01","household":{}}', "unreadable"],
+  ['{"app":"meu-mes","version":99,"savedOn":"2027-01-01"}', "newer"],
+])("rejects %s", (text, problem) => {
+  expect(parse(text)).toEqual({ ok: false, problem });
+});
+
+it("keeps data after closing and opening the app", async () => {
+  const { replaceHousehold } = await openApp();
+  const household = sample();
+  replaceHousehold(household);
+  const { useStore } = await openApp();
+  const { renderHook } = await import("@testing-library/react");
+  expect(renderHook(() => useStore()).result.current.household).toEqual(household);
+});
+
+it("undoes the last change", async () => {
+  const { change, replaceHousehold, useStore } = await openApp();
+  const { renderHook, act } = await import("@testing-library/react");
+  const { result } = renderHook(() => useStore());
+  act(() => replaceHousehold(sample()));
+  act(() => change((household) => ({ ...household, expenses: [] }), "Apagado"));
+  expect(stored()?.expenses).toEqual([]);
+  act(() => result.current.notice?.undo());
+  expect(stored()?.expenses).toHaveLength(1);
+});
+
+it("sets damaged data aside instead of losing it", async () => {
+  localStorage.setItem("meu-mes", "{ broken");
+  const { useStore } = await openApp();
+  const { renderHook } = await import("@testing-library/react");
+  expect(renderHook(() => useStore()).result.current.problem).toBe("damaged");
+  expect(localStorage.getItem("meu-mes:danificado")).toBe("{ broken");
+});
+
+it("warns when the browser refuses to save", async () => {
+  const { replaceHousehold, useStore } = await openApp();
+  const { renderHook, act } = await import("@testing-library/react");
+  const { result } = renderHook(() => useStore());
+  const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  act(() => replaceHousehold(sample()));
+  expect(result.current.problem).toBe("notSaved");
+  refuse.mockRestore();
+});

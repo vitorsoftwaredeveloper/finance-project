@@ -1,0 +1,192 @@
+import { ArrowLeft } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Navigate, useNavigate } from "react-router";
+import { monthOf, today } from "../../domain/calendar";
+import { type CategoryId, type Schedule, newId } from "../../domain/household";
+import { formatMoney } from "../../domain/money";
+import { costOfLiving } from "../../domain/summary";
+import { replaceHousehold, useStore } from "../../store/householdStore";
+import { BigAmount } from "../../ui/BigAmount";
+import { Button } from "../../ui/Button";
+import { InputField, MoneyField } from "../../ui/fields";
+import { DueDayField } from "../bills/DueDayField";
+import { OpenBackup } from "../settings/OpenBackup";
+import { type DraftBill, SuggestionStep } from "./SuggestionStep";
+import { type Answers, buildHousehold } from "./buildHousehold";
+
+const draft = (name: string, category: CategoryId, schedule: Schedule, custom = false): DraftBill => ({
+  id: newId(),
+  name,
+  category,
+  schedule,
+  custom,
+  selected: custom,
+  cents: null,
+  dueDay: "10",
+});
+
+const monthly: Schedule = { kind: "monthly" };
+const yearly = (monthNumber: number): Schedule => ({ kind: "yearly", monthNumber });
+
+const emptyAnswers = (): Answers => ({
+  income: null,
+  incomeDay: "5",
+  monthlyBills: [
+    draft("Aluguel", "casa", monthly),
+    draft("Luz", "casa", monthly),
+    draft("Água", "casa", monthly),
+    draft("Internet", "casa", monthly),
+    draft("Escola", "escola", monthly),
+  ],
+  weekly: null,
+  yearlyBills: [
+    draft("IPVA", "transporte", yearly(1)),
+    draft("Material escolar", "escola", yearly(1)),
+    draft("Seguro", "transporte", yearly(1)),
+    draft("Natal", "presentes", yearly(12)),
+  ],
+  goalName: "",
+  goalTarget: null,
+  goalMonthly: null,
+});
+
+function Welcome({ damaged, onStart }: { damaged: boolean; onStart: () => void }) {
+  return (
+    <>
+      <p className="text-xl font-bold text-green">Meu Mês</p>
+      <h1 className="text-4xl leading-tight font-bold sm:text-5xl">
+        Quanto o mês custa e <span className="marker">para onde o dinheiro vai</span>
+      </h1>
+      <p className="text-lg text-soft">Grátis e sem cadastro. Seus dados ficam só neste aparelho.</p>
+      {damaged && (
+        <p role="alert" className="font-semibold text-tomato">
+          Não consegui ler os dados deste aparelho. Abra a sua última cópia.
+        </p>
+      )}
+      <div className="grid gap-3">
+        <Button onClick={onStart}>Começar</Button>
+        <OpenBackup label="Já tenho uma cópia" />
+      </div>
+    </>
+  );
+}
+
+type Step = { question: string; content: ReactNode };
+
+export function StartPage() {
+  const { household, problem } = useStore();
+  const navigate = useNavigate();
+  const [answers, setAnswers] = useState(emptyAnswers);
+  const [position, setPosition] = useState(-1);
+  if (household) return <Navigate to="/" replace />;
+
+  const answer = (changes: Partial<Answers>) => setAnswers((current) => ({ ...current, ...changes }));
+
+  const steps: Step[] = [
+    {
+      question: "Quanto entra por mês?",
+      content: (
+        <>
+          <MoneyField size="hero" label="Valor" cents={answers.income} onChange={(income) => answer({ income })} />
+          <DueDayField label="Dia em que entra" value={answers.incomeDay} onChange={(incomeDay) => answer({ incomeDay })} />
+        </>
+      ),
+    },
+    {
+      question: "Quais contas chegam todo mês?",
+      content: (
+        <SuggestionStep
+          bills={answers.monthlyBills}
+          onChange={(monthlyBills) => answer({ monthlyBills })}
+          createCustom={() => draft("", "outros", monthly, true)}
+        />
+      ),
+    },
+    {
+      question: "Quanto dá para gastar por semana?",
+      content: <MoneyField size="hero" label="Mercado, transporte, lazer" cents={answers.weekly} onChange={(weekly) => answer({ weekly })} />,
+    },
+    {
+      question: "O que só aparece uma vez por ano?",
+      content: (
+        <SuggestionStep
+          bills={answers.yearlyBills}
+          onChange={(yearlyBills) => answer({ yearlyBills })}
+          createCustom={() => draft("", "outros", yearly(1), true)}
+        />
+      ),
+    },
+    {
+      question: "Quer guardar para um sonho?",
+      content: (
+        <>
+          <InputField label="Nome" value={answers.goalName} onChange={(goalName) => answer({ goalName })} placeholder="Viagem" maxLength={80} />
+          <MoneyField label="Quanto custa" cents={answers.goalTarget} onChange={(goalTarget) => answer({ goalTarget })} />
+          <MoneyField label="Guardar por mês" cents={answers.goalMonthly} onChange={(goalMonthly) => answer({ goalMonthly })} />
+        </>
+      ),
+    },
+  ];
+
+  const step = steps[position];
+  const built = buildHousehold(answers, today());
+  const cost = costOfLiving(built, monthOf(today()));
+
+  return (
+    <main className="mx-auto grid min-h-dvh w-full max-w-lg content-start gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 sm:pt-16">
+      <title>Começar · Meu Mês</title>
+      {position < 0 && <Welcome damaged={problem === "damaged"} onStart={() => setPosition(0)} />}
+      {position >= 0 && (
+        <div className="flex items-center justify-between">
+          <button type="button" onClick={() => setPosition(position - 1)} className="pressable -ml-2 flex min-h-12 items-center gap-2 px-2 font-semibold">
+            <ArrowLeft aria-hidden /> Voltar
+          </button>
+          {step && (
+            <span className="text-soft">
+              {position + 1} de {steps.length}
+            </span>
+          )}
+        </div>
+      )}
+      {step && (
+        <form
+          key={position}
+          className="grid gap-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setPosition(position + 1);
+          }}
+        >
+          <h1 className="text-3xl font-bold">{step.question}</h1>
+          {step.content}
+          <Button type="submit">Continuar</Button>
+        </form>
+      )}
+      {position === steps.length && (
+        <>
+          <h1 className="text-3xl font-bold">Tudo pronto</h1>
+          {cost > 0 && (
+            <>
+              <div>
+                <p className="font-semibold">Custo de vida por mês</p>
+                <BigAmount cents={cost} size={3} marked />
+                <p className="text-soft">Já com {built.marginPercent}% de folga</p>
+              </div>
+              <p>
+                Reserva de segurança: <strong className="amount">{formatMoney(cost * built.reserveMonths)}</strong>
+              </p>
+            </>
+          )}
+          <Button
+            onClick={() => {
+              replaceHousehold(built);
+              void navigate("/");
+            }}
+          >
+            Ver meu mês
+          </Button>
+        </>
+      )}
+    </main>
+  );
+}

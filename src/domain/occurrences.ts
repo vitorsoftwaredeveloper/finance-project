@@ -1,0 +1,70 @@
+import {
+  type Day,
+  type Month,
+  dayIn,
+  monthNumber,
+  monthOf,
+  monthsBetween,
+  monthsFrom,
+} from "./calendar";
+import { type Household, type PlannedItem, amountIn } from "./household";
+import type { Cents } from "./money";
+
+export type Occurrence = {
+  key: string;
+  item: PlannedItem;
+  month: Month;
+  due: Day;
+  cents: Cents;
+  settledOn: Day | null;
+};
+
+const occurrenceKey = (item: PlannedItem, month: Month) => `${month}/${item.id}`;
+
+export const installmentIn = (item: PlannedItem, month: Month) =>
+  monthsBetween(item.startMonth, month) + 1;
+
+function happensIn(item: PlannedItem, month: Month) {
+  if (month < item.startMonth || (item.endMonth && month > item.endMonth)) return false;
+  switch (item.schedule.kind) {
+    case "monthly":
+      return true;
+    case "yearly":
+      return item.schedule.monthNumber === monthNumber(month);
+    case "installments":
+      return installmentIn(item, month) <= item.schedule.count;
+    case "once":
+      return month === item.startMonth;
+  }
+}
+
+export function occurrencesIn(household: Household, month: Month): Occurrence[] {
+  return household.items
+    .filter((item) => happensIn(item, month))
+    .map((item) => {
+      const key = occurrenceKey(item, month);
+      const record = household.records[key];
+      return {
+        key,
+        item,
+        month,
+        due: dayIn(month, item.dueDay),
+        cents: record?.cents ?? amountIn(item.amounts, month),
+        settledOn: record?.settledOn ?? null,
+      };
+    })
+    .sort((a, b) => a.due.localeCompare(b.due) || a.item.name.localeCompare(b.item.name));
+}
+
+export const billsIn = (household: Household, month: Month) =>
+  occurrencesIn(household, month).filter(({ item }) => item.direction === "out");
+
+export const incomesIn = (household: Household, month: Month) =>
+  occurrencesIn(household, month).filter(({ item }) => item.direction === "in");
+
+export function unpaidBillsUntil(household: Household, month: Month) {
+  const start = monthOf(household.startedOn);
+  return monthsFrom(start, monthsBetween(start, month) + 1)
+    .flatMap((each) => billsIn(household, each))
+    .filter(({ settledOn }) => !settledOn);
+}

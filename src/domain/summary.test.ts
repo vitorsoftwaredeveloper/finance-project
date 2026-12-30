@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+import { addItem, contribute, editOccurrence, removeFrom, saveExpense, saveGoal, settle } from "./changes";
+import { type CategoryId, type Household, type Schedule, newHousehold } from "./household";
+import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsUntil } from "./occurrences";
+import {
+  costOfLiving,
+  goalTarget,
+  monthPlan,
+  monthProgress,
+  monthResult,
+  savingsHistory,
+  spendingByCategory,
+  weekSummary,
+  yearAhead,
+} from "./summary";
+
+const january = "2027-01";
+
+const item = (
+  name: string,
+  reais: number,
+  dueDay: number,
+  schedule: Schedule = { kind: "monthly" },
+  overrides: { direction?: "in" | "out"; startMonth?: string; category?: CategoryId } = {},
+) =>
+  addItem({
+    name,
+    cents: reais * 100,
+    dueDay,
+    schedule,
+    direction: "out",
+    startMonth: january,
+    category: "casa",
+    ...overrides,
+  });
+
+const spend = (reais: number, date: string, category: CategoryId = "mercado") =>
+  saveExpense({ id: `${date}-${category}-${reais}`, date, cents: reais * 100, category, note: "" });
+
+const build = (...changes: ((household: Household) => Household)[]) =>
+  changes.reduce((household, apply) => apply(household), newHousehold("2027-01-02", 45_000));
+
+const named = (household: Household, month: string, name: string) => {
+  const found = occurrencesIn(household, month).find((each) => each.item.name === name);
+  if (!found) throw new Error(`${name} not found in ${month}`);
+  return found;
+};
+
+const pay = (name: string, month = january) => (household: Household) =>
+  settle(named(household, month, name), `${month}-05`)(household);
+
+const trip = saveGoal({
+  id: "viagem",
+  name: "Viagem",
+  target: { kind: "amount", cents: 300_000 },
+  monthly: [{ from: january, cents: 50_000 }],
+  contributions: [],
+});
+
+const family = () =>
+  build(
+    item("Salário", 7200, 5, undefined, { direction: "in" }),
+    item("Aluguel", 1800, 5),
+    item("Luz", 180, 15),
+    item("Água", 90, 10),
+    item("Internet", 120, 5),
+    item("Escola", 650, 15, undefined, { category: "escola" }),
+    item("Geladeira", 250, 18, { kind: "installments", count: 10 }, { startMonth: "2026-10" }),
+    item("Material escolar", 400, 20, { kind: "yearly", monthNumber: 1 }),
+    item("IPVA", 1650, 10, { kind: "yearly", monthNumber: 3 }),
+    item("Seguro", 560, 12, { kind: "yearly", monthNumber: 3 }),
+    trip,
+    pay("Aluguel"),
+    pay("Internet"),
+    spend(430, "2027-01-05"),
+    spend(265, "2027-01-11"),
+  );
+
+describe("month", () => {
+  it("adds bills, four weeks and goals into what the month needs", () => {
+    expect(monthPlan(family(), january)).toMatchObject({
+      income: 720_000,
+      bills: 349_000,
+      daily: 180_000,
+      goals: 50_000,
+      needed: 579_000,
+      margin: 115_800,
+    });
+  });
+
+  it("counts only paid and spent money as progress", () => {
+    expect(monthProgress(family(), january)).toEqual({ needed: 579_000, covered: 261_500 });
+  });
+
+  it("does not let overspending cover unpaid bills", () => {
+    const household = build(item("Aluguel", 1000, 5), spend(5000, "2027-01-05"));
+    expect(monthProgress(household, january)).toEqual({ needed: 280_000, covered: 180_000 });
+  });
+
+  it("treats goal contributions as savings, not spending", () => {
+    const household = family();
+    const goal = household.goals.find(({ id }) => id === "viagem");
+    if (!goal) throw new Error("goal missing");
+    const saved = contribute(goal, "2027-01-20", 50_000)(pay("Salário")(household));
+    expect(monthResult(saved, january)).toMatchObject({ spent: 261_500, saved: 458_500 });
+  });
+
+  it("stops asking for a goal that is already complete", () => {
+    const household = family();
+    const goal = household.goals.find(({ id }) => id === "viagem");
+    if (!goal) throw new Error("goal missing");
+    const complete = contribute(goal, "2027-01-20", 300_000)(household);
+    expect(monthPlan(complete, "2027-02").goals).toBe(0);
+  });
+
+  it("stays at zero when nothing is recorded", () => {
+    const household = newHousehold("2027-01-02", 0);
+    expect(monthPlan(household, january)).toMatchObject({ income: 0, needed: 0, margin: 0 });
+    expect(costOfLiving(household, january)).toBe(0);
+    expect(spendingByCategory(household, january)).toEqual([]);
+    expect(yearAhead(household, january).every(({ closing }) => closing === 0)).toBe(true);
+  });
+});
+
+describe("weeks", () => {
+  it("measures the allowance inside the current block", () => {
+    expect(weekSummary(family(), "2027-01-12")).toEqual({
+      allowance: 45_000,
+      left: 18_500,
+      end: "2027-01-15",
+    });
+  });
+
+  it("does not carry leftovers to the next block", () => {
+    expect(weekSummary(family(), "2027-01-16").left).toBe(45_000);
+  });
+
+  it("goes negative when the week is exceeded", () => {
+    expect(weekSummary(build(spend(500, "2027-01-01")), "2027-01-08").left).toBe(-5_000);
+  });
+
+  it("ends the last block with the month, in short and long months", () => {
+    expect(weekSummary(family(), "2027-02-24").end).toBe("2027-02-28");
+    expect(weekSummary(family(), "2027-03-23").end).toBe("2027-03-31");
+  });
+});
+
+describe("recurring items", () => {
+  it("moves day 31 to the last day of short months", () => {
+    expect(named(build(item("Cartão", 10, 31)), "2027-02", "Cartão").due).toBe("2027-02-28");
+  });
+
+  it("keeps the last installment and drops the next", () => {
+    const household = family();
+    const last = named(household, "2027-07", "Geladeira");
+    expect(installmentIn(last.item, last.month)).toBe(10);
+    expect(billsIn(household, "2027-08").some(({ item: { name } }) => name === "Geladeira")).toBe(false);
+  });
+
+  it("changes an amount from a month onwards without rewriting the past", () => {
+    const household = build(item("Aluguel", 1800, 5));
+    const edited = editOccurrence(named(household, "2027-06", "Aluguel"), {
+      name: "Aluguel",
+      category: "casa",
+      dueDay: 5,
+      cents: 200_000,
+      scope: "fromNowOn",
+    })(household);
+    const amounts = ["2027-05", "2027-06", "2027-07"].map((month) => named(edited, month, "Aluguel").cents);
+    expect(amounts).toEqual([180_000, 200_000, 200_000]);
+  });
+
+  it("changes a single month when asked", () => {
+    const household = build(item("Luz", 180, 15));
+    const edited = editOccurrence(named(household, january, "Luz"), {
+      name: "Luz",
+      category: "casa",
+      dueDay: 15,
+      cents: 21_000,
+      scope: "thisMonth",
+    })(household);
+    expect(named(edited, january, "Luz").cents).toBe(21_000);
+    expect(named(edited, "2027-02", "Luz").cents).toBe(18_000);
+  });
+
+  it("keeps history when a bill that was already paid is removed", () => {
+    const household = family();
+    const removed = removeFrom(named(household, january, "Aluguel"))(household);
+    expect(named(removed, january, "Aluguel").settledOn).not.toBeNull();
+    expect(billsIn(removed, "2027-02").some(({ item: { name } }) => name === "Aluguel")).toBe(false);
+  });
+
+  it("forgets a bill removed before it was ever paid", () => {
+    const household = build(item("Engano", 10, 5));
+    expect(removeFrom(named(household, january, "Engano"))(household).items).toEqual([]);
+  });
+
+  it("keeps unpaid bills from earlier months on the list", () => {
+    const names = unpaidBillsUntil(build(item("Água", 90, 10)), "2027-02").map(({ month }) => month);
+    expect(names).toEqual(["2027-01", "2027-02"]);
+  });
+});
+
+describe("cost of living", () => {
+  it("spreads yearly bills over twelve months and adds the margin", () => {
+    const yearly = (400 + 1650 + 560) / 12;
+    expect(costOfLiving(family(), january)).toBe(Math.round((500 + 2840 + 1800 + yearly) * 120));
+  });
+
+  it("sets the reserve to three times the cost of living", () => {
+    const household = family();
+    const reserve = household.goals[0];
+    if (!reserve) throw new Error("reserve missing");
+    expect(goalTarget(household, reserve, january)).toBe(costOfLiving(household, january) * 3);
+  });
+});
+
+describe("spending and year", () => {
+  it("ranks categories by what was actually paid", () => {
+    const ranking = spendingByCategory(family(), january).map(({ category, cents }) => [category, cents]);
+    expect(ranking).toEqual([
+      ["casa", 192_000],
+      ["mercado", 69_500],
+    ]);
+  });
+
+  it("flags the month where yearly bills do not fit", () => {
+    const march = yearAhead(family(), january).find(({ month }) => month === "2027-03");
+    expect(march).toMatchObject({ needed: 760_000, outlook: "tight" });
+  });
+
+  it("opens each month with the previous closing balance", () => {
+    const year = yearAhead(family(), january);
+    expect(year).toHaveLength(13);
+    year.slice(1).forEach((each, index) => {
+      expect(each.closing - (year[index]?.closing ?? 0)).toBe(each.income - each.needed);
+    });
+  });
+
+  it("starts from the real result of finished months", () => {
+    const household = build(
+      item("Salário", 3000, 5, undefined, { direction: "in" }),
+      pay("Salário"),
+      spend(1000, "2027-01-10"),
+    );
+    const february = yearAhead(household, "2027-02")[0];
+    expect(february?.closing).toBe(200_000 + 300_000 - 180_000);
+    expect(incomesIn(household, "2027-02")).toHaveLength(1);
+  });
+
+  it("shows savings only since the household started", () => {
+    expect(savingsHistory(family(), "2027-02", 6).map(({ month }) => month)).toEqual(["2027-01", "2027-02"]);
+  });
+});
