@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { newHousehold, saveExpense } from "../domain/household";
 import { addItem } from "../domain/itemChanges";
-import { parse, serialize } from "./householdFile";
+import { parse, serialize, version } from "./householdFile";
 
 const sample = () =>
   saveExpense({ id: "1", date: "2027-01-10", cents: 4_200, category: "mercado", note: "feira" })(
@@ -111,7 +111,7 @@ it("warns when the browser refuses to save", async () => {
   refuse.mockRestore();
 });
 
-it.each([1, 2, 3, 4])("opens copies saved by version %i", (version) => {
+it.each(Array.from({ length: version - 1 }, (_, index) => index + 1))("opens copies saved by version %i", (older) => {
   const household = sample();
   const [reserve] = household.goals;
   const [bill] = household.items;
@@ -121,7 +121,7 @@ it.each([1, 2, 3, 4])("opens copies saved by version %i", (version) => {
     goals: [{ ...reserve, withdrawals: undefined, closed: undefined }],
     items: [{ ...bill, schedule: installments }],
   };
-  const text = JSON.stringify({ app: "meu-mes", version, savedOn: "2027-01-01", household: old });
+  const text = JSON.stringify({ app: "meu-mes", version: older, savedOn: "2027-01-01", household: old });
   expect(parse(text)).toEqual({
     ok: true,
     household: { ...household, items: [{ ...bill, schedule: { ...installments, first: 1 } }] },

@@ -1,6 +1,7 @@
 import { clockDay } from "../domain/calendar";
-import type { Household } from "../domain/household";
+import { type Household, setPreferences } from "../domain/household";
 import { serialize } from "./householdFile";
+import { change } from "./householdStore";
 
 const prefersSharing = () => window.matchMedia("(pointer: coarse)").matches;
 
@@ -15,7 +16,12 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), downloadGrace);
 }
 
-export const saveBackup = (household: Household) =>
+export async function backUp(household: Household) {
+  const stamp = setPreferences({ lastBackupOn: clockDay() });
+  if (await saveCopy(stamp(household))) change(stamp);
+}
+
+const saveCopy = (household: Household) =>
   handOver(new File([serialize(household, clockDay())], `meu-mes-${clockDay()}.json`, { type: "application/json" }));
 
 export const saveDamaged = (text: string) =>

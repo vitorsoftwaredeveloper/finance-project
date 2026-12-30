@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { setPreferences } from "../../domain/household";
 import type { Cents } from "../../domain/money";
-import { change } from "../../store/householdStore";
 import { Dialog, DialogForm } from "../../ui/Dialog";
 import { Choice, MoneyField } from "../../ui/fields";
 
@@ -12,15 +10,15 @@ const sides: { value: Side; label: string }[] = [
   { value: "negative", label: "No vermelho" },
 ];
 
-type OpeningBalanceDialogProps = { title: string; openingCents: Cents; onClose: () => void };
+type OpeningBalanceDialogProps = { title: string; openingCents: Cents; onSave: (cents: Cents) => void; onClose: () => void };
 
-export function OpeningBalanceDialog({ title, openingCents, onClose }: OpeningBalanceDialogProps) {
+export function OpeningBalanceDialog({ title, openingCents, onSave, onClose }: OpeningBalanceDialogProps) {
   const [cents, setCents] = useState<Cents | null>(Math.abs(openingCents));
   const [side, setSide] = useState<Side>(openingCents < 0 ? "negative" : "positive");
 
   function submit() {
     if (cents === null) return;
-    change(setPreferences({ openingCents: side === "negative" && cents > 0 ? -cents : cents }), "Ajustes salvos");
+    onSave(side === "negative" && cents > 0 ? -cents : cents);
     onClose();
   }
 

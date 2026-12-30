@@ -17,7 +17,7 @@ export function ContributeDialog({ goal, month, onClose }: ContributeDialogProps
 
   function submit() {
     if (!cents) return;
-    change(contribute(goal, today(), cents), `${goal.name}: ${text.done}`);
+    change(contribute(goal.id, today(), cents), `${goal.name}: ${text.done}`);
     onClose();
   }
 

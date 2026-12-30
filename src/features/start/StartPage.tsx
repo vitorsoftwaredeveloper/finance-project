@@ -12,6 +12,7 @@ import { DayField, MoneyField, NameField } from "../../ui/fields";
 import { PlainPage } from "../../ui/PlainPage";
 import { DamagedCopy } from "../backup/DamagedCopy";
 import { OpenBackup } from "../backup/OpenBackup";
+import { wording } from "../goals/wording";
 import { SuggestionStep } from "./SuggestionStep";
 import { type Answers, customMonthlyBill, customYearlyBill, emptyAnswers } from "./answers";
 import { buildHousehold } from "./buildHousehold";
@@ -48,6 +49,8 @@ function OutdatedApp() {
     </PlainPage>
   );
 }
+
+const dream = wording.dream.form;
 
 type Step = { question: string; content: ReactNode };
 
@@ -117,9 +120,9 @@ export function StartPage() {
       question: "Quer guardar para um sonho?",
       content: (
         <>
-          <NameField value={answers.goalName} onChange={(goalName) => answer({ goalName })} placeholder="Viagem" optional />
+          <NameField value={answers.goalName} onChange={(goalName) => answer({ goalName })} placeholder={dream.placeholder} optional />
           <MoneyField label="Quanto custa" cents={answers.goalTarget} onChange={(goalTarget) => answer({ goalTarget })} required={answers.goalName.trim() !== "" || Boolean(answers.goalMonthly)} />
-          <MoneyField label="Guardar por mês" cents={answers.goalMonthly} onChange={(goalMonthly) => answer({ goalMonthly })} />
+          <MoneyField label={dream.monthly} cents={answers.goalMonthly} onChange={(goalMonthly) => answer({ goalMonthly })} />
         </>
       ),
     },
@@ -179,10 +182,7 @@ export function StartPage() {
             </>
           )}
           <Button
-            onClick={() => {
-              replaceHousehold(built);
-              void navigate(paths.home);
-            }}
+            onClick={() => replaceHousehold(built)}
           >
             Ver meu mês
           </Button>

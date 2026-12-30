@@ -38,7 +38,7 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
   }
 
   function remove(removed: Goal) {
-    change(removeGoal(removed, today()), `${name}: apagado`);
+    change(removeGoal(removed.id, today()), `${name}: apagado`);
     onClose();
   }
 

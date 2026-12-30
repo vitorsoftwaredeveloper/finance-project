@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { type Month, addMonths, monthOf } from "../../domain/calendar";
 import { type PlannedItem, type Schedule, firstMonth } from "../../domain/household";
-import { type Occurrence, billsIn, incomesIn, isPending, pendingBefore, yearlyBillsFrom } from "../../domain/occurrences";
+import { type Occurrence, billsIn, incomesIn, isPending, isSettled, pendingBefore, yearlyBillsFrom } from "../../domain/occurrences";
 import { formatMoney, totalCents } from "../../domain/money";
 import { asksForIncomes } from "../../paths";
 import { useToday } from "../../store/clock";
@@ -16,6 +16,7 @@ import { AddItemDialog } from "./AddItemDialog";
 import { EditOccurrenceDialog } from "./EditOccurrenceDialog";
 import { OccurrenceRow } from "./OccurrenceRow";
 import { YearlyBills } from "./YearlyBills";
+import { wording } from "./wording";
 
 type NewItem = { direction: PlannedItem["direction"]; repeats: Schedule["kind"] | null };
 type View = "unpaid" | "paid" | "income";
@@ -26,7 +27,6 @@ const views: { value: View; label: string }[] = [
   { value: "income", label: "Entradas" },
 ];
 
-const isSettled = (occurrence: Occurrence) => !isPending(occurrence);
 const count = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
 
 export function BillsPage() {
@@ -40,6 +40,7 @@ export function BillsPage() {
   const [adding, setAdding] = useState<NewItem | null>(null);
   const [editing, setEditing] = useState<Occurrence | null>(null);
 
+  const direction = view === "income" ? "in" : "out";
   const bills = billsIn(household, month);
   const incomes = incomesIn(household, month);
   const entries = {
@@ -49,7 +50,7 @@ export function BillsPage() {
   };
   const shown = entries[view];
   const fromBefore =
-    month === currentMonth && view !== "paid" ? pendingBefore(household, view === "income" ? "in" : "out", month) : [];
+    month === currentMonth && view !== "paid" ? pendingBefore(household, direction, month) : [];
   const captions = {
     unpaid: bills.length > 0 && shown.length === 0 ? "Tudo pago" : count(shown.length, "conta a pagar", "contas a pagar"),
     paid: count(shown.length, "conta paga", "contas pagas"),
@@ -94,10 +95,10 @@ export function BillsPage() {
           )}
           <Button
             onClick={() =>
-              setAdding(view === "income" ? { direction: "in", repeats: "monthly" } : { direction: "out", repeats: null })
+              setAdding({ direction, repeats: direction === "in" ? "monthly" : null })
             }
           >
-            <Plus aria-hidden /> {view === "income" ? "Adicionar entrada" : "Adicionar conta"}
+            <Plus aria-hidden /> {wording[direction].add.submit}
           </Button>
         </div>
         <YearlyBills

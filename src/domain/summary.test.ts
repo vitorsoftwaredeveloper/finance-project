@@ -78,7 +78,7 @@ const family = () =>
 
 describe("month", () => {
   it("adds bills, four weeks and goals into what the month needs", () => {
-    expect(monthPlan(family(), january)).toMatchObject({
+    expect(monthPlan(family(), january, january)).toMatchObject({
       income: 720_000,
       bills: 349_000,
       daily: 180_000,
@@ -101,7 +101,7 @@ describe("month", () => {
     const household = family();
     const goal = household.goals.find(({ id }) => id === "viagem");
     if (!goal) throw new Error("goal missing");
-    const saved = contribute(goal, "2027-01-20", 50_000)(pay("Salário")(household));
+    const saved = contribute(goal.id, "2027-01-20", 50_000)(pay("Salário")(household));
     expect(monthResult(saved, january)).toMatchObject({ spent: 261_500, saved: 458_500, left: 408_500 });
   });
 
@@ -109,13 +109,13 @@ describe("month", () => {
     const household = family();
     const goal = household.goals.find(({ id }) => id === "viagem");
     if (!goal) throw new Error("goal missing");
-    const complete = contribute(goal, "2027-01-20", 300_000)(household);
-    expect(monthPlan(complete, "2027-02").goals).toBe(0);
+    const complete = contribute(goal.id, "2027-01-20", 300_000)(household);
+    expect(monthPlan(complete, "2027-02", "2027-02").goals).toBe(0);
   });
 
   it("stays at zero when nothing is recorded", () => {
     const household = newHousehold("2027-01-02", 0);
-    expect(monthPlan(household, january)).toMatchObject({ income: 0, needed: 0, margin: 0 });
+    expect(monthPlan(household, january, january)).toMatchObject({ income: 0, needed: 0, margin: 0 });
     expect(costOfLiving(household, january)).toBe(0);
     expect(spendingByCategory(household, january)).toEqual([]);
     expect(yearAhead(household, january).every(({ closing }) => closing === 0)).toBe(true);
@@ -363,16 +363,16 @@ describe("investments", () => {
   it("weigh on every month without a final target", () => {
     const before = build();
     const household = saveGoalStartedWith(treasury, 9_000_000)(before);
-    expect(monthPlan(household, "2028-01").goals).toBe(50_000);
-    expect(monthPlan(household, january).needed - monthPlan(before, january).needed).toBe(50_000);
+    expect(monthPlan(household, "2028-01", "2028-01").goals).toBe(50_000);
+    expect(monthPlan(household, january, january).needed - monthPlan(before, january, january).needed).toBe(50_000);
   });
 
   it("stop weighing on the month once the optional target is reached", () => {
     const withTarget: Goal = { ...treasury, target: { kind: "open", cents: 120_000 } };
     const household = saveGoalStartedWith(withTarget, 90_000)(build());
     expect(goalTarget(household, withTarget, january)).toBe(120_000);
-    expect(monthPlan(household, january).goals).toBe(30_000);
-    expect(monthPlan(saveGoalStartedWith(withTarget, 120_000)(build()), january).goals).toBe(0);
+    expect(monthPlan(household, january, january).goals).toBe(30_000);
+    expect(monthPlan(saveGoalStartedWith(withTarget, 120_000)(build()), january, january).goals).toBe(0);
   });
 
   it("do not change the safety reserve", () => {
@@ -387,7 +387,7 @@ describe("investments", () => {
     const faster = { ...reserve, monthly: [{ from: january, cents: 170_000 }] };
     const household = saveGoal(faster)(before);
     expect(goalTarget(household, faster, january)).toBe(goalTarget(before, reserve, january));
-    expect(monthPlan(household, january).goals).toBe(170_000);
+    expect(monthPlan(household, january, january).goals).toBe(170_000);
   });
 
   it("keep what was already invested out of the month", () => {
@@ -398,7 +398,7 @@ describe("investments", () => {
   });
 
   it("leave the available money without becoming spending", () => {
-    const household = contribute(treasury, "2027-01-10", 50_000)(build());
+    const household = build(saveGoal(treasury), contribute(treasury.id, "2027-01-10", 50_000));
     expect(monthResult(household, january)).toMatchObject({ spent: 0, contributed: 50_000, saved: 0, left: -50_000 });
     expect(spendingByCategory(household, january)).toEqual([]);
   });
@@ -444,9 +444,9 @@ describe("real balance", () => {
   };
   const onTrip = (apply: (goal: Goal) => (household: Household) => Household) => (household: Household) =>
     apply(goalNamed(household, "Viagem"))(household);
-  const save = (reais: number, date: string) => onTrip((goal) => contribute(goal, date, reais * 100));
-  const use = (reais: number, date: string) => onTrip((goal) => withdraw(goal, date, reais * 100));
-  const erase = (date: string) => onTrip((goal) => removeGoal(goal, date));
+  const save = (reais: number, date: string) => onTrip((goal) => contribute(goal.id, date, reais * 100));
+  const use = (reais: number, date: string) => onTrip((goal) => withdraw(goal.id, date, reais * 100));
+  const erase = (date: string) => onTrip((goal) => removeGoal(goal.id, date));
 
   it("expects income from earlier months that was never marked", () => {
     const forgotten = build(salary, item("Aluguel", 2000, 5), pay("Aluguel"));
@@ -483,7 +483,7 @@ describe("real balance", () => {
     const household = build(trip, save(3000, "2027-01-10"), use(3000, "2027-01-20"));
     const goal = goalNamed(household, "Viagem");
     expect([savedInGoal(goal), goalProgress(goal)]).toEqual([0, 300_000]);
-    expect(monthPlan(household, "2027-02").goals).toBe(0);
+    expect(monthPlan(household, "2027-02", "2027-02").goals).toBe(0);
   });
 
   it("asks again for a reserve that was used", () => {
@@ -491,10 +491,10 @@ describe("real balance", () => {
     const [reserve] = start.goals;
     if (!reserve) throw new Error("reserve missing");
     const planned: Goal = { ...reserve, monthly: [{ from: january, cents: 1_000_000 }] };
-    const full = contribute(planned, "2027-01-10", 648_000)(start);
-    expect(monthPlan(full, "2027-02").goals).toBe(0);
-    const used = withdraw(goalNamed(full, reserve.name), "2027-01-20", 100_000)(full);
-    expect(monthPlan(used, "2027-02").goals).toBe(100_000);
+    const full = contribute(planned.id, "2027-01-10", 648_000)(saveGoal(planned)(start));
+    expect(monthPlan(full, "2027-02", "2027-02").goals).toBe(0);
+    const used = withdraw(reserve.id, "2027-01-20", 100_000)(full);
+    expect(monthPlan(used, "2027-02", "2027-02").goals).toBe(100_000);
   });
 
   it("keeps earlier months still when a dream is erased", () => {
@@ -503,7 +503,7 @@ describe("real balance", () => {
     expect(openGoals(erased).map(({ name }) => name)).toEqual(["Reserva de segurança"]);
     expect(monthResult(erased, january)).toEqual(monthResult(before, january));
     expect(monthResult(erased, "2027-02").withdrawn).toBe(100_000);
-    expect(monthPlan(erased, "2027-02").goals).toBe(0);
+    expect(monthPlan(erased, "2027-02", "2027-02").goals).toBe(0);
   });
 
   it("does not turn money saved before the start into balance when a dream is erased", () => {
@@ -556,7 +556,26 @@ describe("year with a dream that gets completed", () => {
   it("asks only for what is missing in the last month", () => {
     const [dream] = build(trip).goals.slice(-1);
     if (!dream) throw new Error("goal missing");
-    const household = contribute(dream, "2027-01-10", 80_000)(build(trip));
+    const household = contribute(dream.id, "2027-01-10", 80_000)(build(trip));
     expect(plannedGoals(household, january).slice(0, 7)).toEqual([500, 500, 500, 500, 500, 200, 0]);
   });
+});
+
+it("keeps both contributions made from the same goal on screen", () => {
+  const household = build(trip, contribute("viagem", "2027-01-10", 10_000), contribute("viagem", "2027-01-11", 20_000));
+  expect(household.goals.map(savedInGoal)).toEqual([0, 30_000]);
+});
+
+it("explains every cent of what should be left in the year", () => {
+  const household = build(
+    item("Salário", 5000, 5, undefined, { direction: "in" }),
+    item("Aluguel", 2000, 5),
+    trip,
+    contribute("viagem", "2027-01-10", 80_000),
+    withdraw("viagem", "2027-02-10", 30_000),
+    spend(2500, "2027-02-11"),
+  );
+  for (const { opening, income, pendingIncome, withdrawn, overdue, needed, beyondPlan, closing } of yearAhead(household, "2027-02")) {
+    expect(opening + income + pendingIncome + withdrawn - overdue - needed - beyondPlan).toBe(closing);
+  }
 });

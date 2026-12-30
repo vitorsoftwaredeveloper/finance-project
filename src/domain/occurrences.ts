@@ -15,11 +15,13 @@ export type Occurrence = {
 type Direction = PlannedItem["direction"];
 type Records = Household["records"];
 
-const occurrenceKey = ({ id }: PlannedItem, month: Month) => `${month}/${id}`;
+export const occurrenceKey = ({ id }: PlannedItem, month: Month) => `${month}/${id}`;
 
 export const isSkipped = ({ cents, settledOn }: Occurrence) => settledOn !== null && cents === 0;
 
 export const isPending = ({ settledOn }: Occurrence) => settledOn === null;
+
+export const isSettled = (occurrence: Occurrence) => !isPending(occurrence);
 
 export const isLate = (occurrence: Occurrence, today: Day) => isPending(occurrence) && occurrence.due < today;
 
@@ -38,9 +40,9 @@ export function occurrenceOf(item: PlannedItem, month: Month, records: Records):
 
 export const recordedOccurrences = (item: PlannedItem, records: Records) =>
   Object.keys(records)
-    .map((key) => key.slice(0, key.indexOf("/")))
-    .filter((month, index, all) => all.indexOf(month) === index && occurrenceKey(item, month) in records)
-    .map((month) => occurrenceOf(item, month, records));
+    .map((key) => ({ key, month: key.slice(0, key.indexOf("/")) }))
+    .filter(({ key, month }) => key === occurrenceKey(item, month))
+    .map(({ month }) => occurrenceOf(item, month, records));
 
 export const occurrencesIn = ({ items, records }: Household, month: Month) =>
   items

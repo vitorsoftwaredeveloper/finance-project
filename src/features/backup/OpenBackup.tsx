@@ -17,7 +17,6 @@ export function OpenBackup({ label }: { label: string }) {
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<ParsedFile | null>(null);
-  const [asking, setAsking] = useState(false);
 
   function restore() {
     if (!file?.ok) return;
@@ -39,9 +38,7 @@ export function OpenBackup({ label }: { label: string }) {
           const [chosen] = event.target.files ?? [];
           if (!chosen) return;
           event.target.value = "";
-          const parsed = parse(await chosen.text().catch(() => ""));
-          setFile(parsed);
-          setAsking(parsed.ok);
+          setFile(parse(await chosen.text().catch(() => "")));
         }}
       />
       {file && !file.ok && (
@@ -49,8 +46,8 @@ export function OpenBackup({ label }: { label: string }) {
           {problems[file.problem]}
         </p>
       )}
-      {asking && file?.ok && (
-        <Dialog title="Abrir esta cópia?" onClose={() => setAsking(false)}>
+      {file?.ok && (
+        <Dialog title="Abrir esta cópia?" onClose={() => setFile(null)}>
           <DialogForm submitLabel="Abrir cópia" onSubmit={restore}>
             <p>
               Data: {shortDate(file.savedOn)}. Contas e entradas: {file.household.items.length}. Gastos:{" "}

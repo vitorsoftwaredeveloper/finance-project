@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { clockDay, dayAndMonth, dayIn, monthOf, shortDate } from "../../domain/calendar";
+import { dayAndMonth, dayIn, monthOf, shortDate } from "../../domain/calendar";
 import { type Change, amountIn, firstMonth, limits, setPreferences, setWeekly } from "../../domain/household";
 import { formatMoney, formatMoneyInput, maxCents, parseMoney } from "../../domain/money";
 import { dailyAllowance, monthPlan, reserveTarget } from "../../domain/summary";
-import { saveBackup } from "../../store/backup";
+import { backUp } from "../../store/backup";
 import { useToday } from "../../store/clock";
 import { change, eraseEverything, useHousehold } from "../../store/householdStore";
 import { type Theme, chooseTheme, themes, useTheme } from "../../store/theme";
@@ -35,13 +35,8 @@ export function SettingsPage() {
   const [open, setOpen] = useState<"opening" | "erasing" | null>(null);
   const close = () => setOpen(null);
   const weekly = amountIn(household.weekly, month);
-  const { needed, margin } = monthPlan(household, month);
+  const { needed, margin } = monthPlan(household, month, month);
   const openingTitle = `No banco em ${dayAndMonth(dayIn(firstMonth(household), 1))}`;
-
-  async function backup() {
-    const stamp = setPreferences({ lastBackupOn: clockDay() });
-    if (await saveBackup(stamp(household))) change(stamp);
-  }
 
   return (
     <Page title="Ajustes">
@@ -103,7 +98,7 @@ export function SettingsPage() {
               Ficam só neste aparelho.{" "}
               {household.lastBackupOn ? `Última cópia: ${shortDate(household.lastBackupOn)}.` : "Você ainda não tem cópia."}
             </p>
-            <Button onClick={() => void backup()}>Salvar cópia</Button>
+            <Button onClick={() => void backUp(household)}>Salvar cópia</Button>
             <OpenBackup label="Abrir cópia" />
             <DamagedCopy />
             <p className="text-soft">Quem abrir o arquivo consegue ler os dados.</p>
@@ -114,7 +109,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      {open === "opening" && <OpeningBalanceDialog title={openingTitle} openingCents={household.openingCents} onClose={close} />}
+      {open === "opening" && <OpeningBalanceDialog title={openingTitle} openingCents={household.openingCents} onSave={(openingCents) => adjust(setPreferences({ openingCents }))} onClose={close} />}
       {open === "erasing" && (
         <Dialog title="Apagar tudo?" onClose={close}>
           <DialogForm submitLabel="Apagar tudo" onSubmit={eraseEverything}>

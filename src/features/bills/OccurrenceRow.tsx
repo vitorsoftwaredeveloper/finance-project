@@ -1,17 +1,18 @@
 import { Check } from "lucide-react";
-import { type Day, dayNumber, monthName, monthOf } from "../../domain/calendar";
+import { type Day, dayAndMonthFrom, dayNumber, monthOf } from "../../domain/calendar";
 import { settle } from "../../domain/itemChanges";
 import { formatMoney } from "../../domain/money";
 import { type Occurrence, isLate, isSkipped } from "../../domain/occurrences";
 import { installmentIn } from "../../domain/schedule";
 import { change } from "../../store/householdStore";
-import { wording } from "./wording";
+import { skippedText, wording } from "./wording";
 
 function dueText(occurrence: Occurrence, today: Day) {
   const { due, item, month } = occurrence;
-  if (isSkipped(occurrence)) return `${wording[item.direction].skipped} em ${monthName(month)}`;
+  const currentMonth = monthOf(today);
+  if (isSkipped(occurrence)) return skippedText(item.direction, month, currentMonth);
   if (due === today) return "Hoje";
-  const day = monthOf(today) === month ? `dia ${dayNumber(due)}` : `${dayNumber(due)} de ${monthName(month)}`;
+  const day = month === currentMonth ? `dia ${dayNumber(due)}` : dayAndMonthFrom(currentMonth, due);
   return isLate(occurrence, today) ? `${wording[item.direction].late} ${day}` : day.charAt(0).toUpperCase() + day.slice(1);
 }
 

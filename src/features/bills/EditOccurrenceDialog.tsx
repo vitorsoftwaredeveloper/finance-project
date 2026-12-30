@@ -2,7 +2,7 @@ import { useState } from "react";
 import { monthName, monthOf, today } from "../../domain/calendar";
 import { type OccurrenceEdit, editOccurrence, removeFrom, rescheduleItem, skip } from "../../domain/itemChanges";
 import type { Cents } from "../../domain/money";
-import { type Occurrence, isPending } from "../../domain/occurrences";
+import { type Occurrence, isPending, isSettled } from "../../domain/occurrences";
 import { canPause, repeats } from "../../domain/schedule";
 import { change } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
@@ -11,12 +11,13 @@ import { Dialog, DialogForm } from "../../ui/Dialog";
 import { Choice, DayField, MoneyField, NameField, SelectField } from "../../ui/fields";
 import { RepetitionFields } from "./RepetitionFields";
 import { repetitionOf, sameRepetition, toRepetition } from "./repetitionDraft";
-import { wording } from "./wording";
+import { skippedText } from "./wording";
 
 type EditOccurrenceDialogProps = { occurrence: Occurrence; onClose: () => void };
 
 export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDialogProps) {
   const { item, month } = occurrence;
+  const currentMonth = monthOf(today());
   const [name, setName] = useState(item.name);
   const [cents, setCents] = useState<Cents | null>(occurrence.cents);
   const [dueDay, setDueDay] = useState(String(item.dueDay));
@@ -27,7 +28,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   const rescheduled = !sameRepetition(repetition, initialRepetition);
   const asksScope = !rescheduled && repeats(item) && cents !== occurrence.cents;
 
-  const keepsPayment = !isPending(occurrence) && repeats(item);
+  const keepsPayment = isSettled(occurrence) && repeats(item);
 
   function submit() {
     const chosen = toRepetition(repetition);
@@ -35,7 +36,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
     const details = { name: name.trim(), cents, dueDay: Number(dueDay), category };
     change(
       rescheduled
-        ? rescheduleItem(occurrence, { ...details, repetition: chosen, currentMonth: monthOf(today()) })
+        ? rescheduleItem(occurrence, { ...details, repetition: chosen, currentMonth })
         : editOccurrence(occurrence, { ...details, scope }),
       `${name.trim()}: alterada`,
     );
@@ -43,7 +44,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   }
 
   const canSkip = isPending(occurrence) && canPause(item);
-  const skipText = `${wording[item.direction].skipped} em ${monthName(month)}`;
+  const skipText = skippedText(item.direction, month, currentMonth);
 
   function skipMonth() {
     change(skip(occurrence, today()), `${item.name}: ${skipText.toLowerCase()}`);

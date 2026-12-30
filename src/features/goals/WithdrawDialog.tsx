@@ -18,7 +18,7 @@ export function WithdrawDialog({ goal, onClose }: WithdrawDialogProps) {
 
   function submit() {
     if (!cents || cents > available) return;
-    change(withdraw(goal, today(), cents), `${goal.name}: ${text.done}`);
+    change(withdraw(goal.id, today(), cents), `${goal.name}: ${text.done}`);
     onClose();
   }
 

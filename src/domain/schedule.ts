@@ -16,8 +16,11 @@ export const canPause = ({ schedule }: PlannedItem) => schedule.kind === "monthl
 export const installmentIn = ({ schedule, startMonth }: Plan, month: Month) =>
   monthsBetween(startMonth, month) + (schedule.kind === "installments" ? schedule.first : 1);
 
+export const isActiveIn = ({ startMonth, endMonth }: PlannedItem, month: Month) =>
+  startMonth <= month && (!endMonth || month <= endMonth);
+
 export function happensIn(item: PlannedItem, month: Month) {
-  if (month < item.startMonth || (item.endMonth && month > item.endMonth)) return false;
+  if (!isActiveIn(item, month)) return false;
   switch (item.schedule.kind) {
     case "monthly":
       return true;

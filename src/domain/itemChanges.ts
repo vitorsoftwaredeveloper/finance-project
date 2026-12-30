@@ -11,7 +11,7 @@ import {
   without,
 } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, isPending, isSkipped, occurrenceOf, recordedOccurrences } from "./occurrences";
+import { type Occurrence, isPending, isSettled, isSkipped, occurrenceKey, recordedOccurrences } from "./occurrences";
 import { type Repetition, happensIn, planNew, planSince, repeats } from "./schedule";
 
 type ItemDetails = { name: string; category: CategoryId; dueDay: number; cents: Cents };
@@ -37,7 +37,7 @@ const recordsWithout = (records: Household["records"], item: PlannedItem, drop: 
 };
 
 const settledOccurrences = ({ records }: Household, item: PlannedItem) =>
-  recordedOccurrences(item, records).filter((each) => !isPending(each) && happensIn(item, each.month));
+  recordedOccurrences(item, records).filter((each) => isSettled(each) && happensIn(item, each.month));
 
 const keepAsSingle =
   ({ item, month, cents, settledOn }: Occurrence): Change =>
@@ -50,11 +50,10 @@ const keepAsSingle =
       endMonth: null,
       amounts: [{ from: month, cents }],
     };
-    const { key } = occurrenceOf(single, month, {});
     return {
       ...household,
       items: [...household.items, single],
-      records: { ...household.records, [key]: { cents: null, settledOn } },
+      records: { ...household.records, [occurrenceKey(single, month)]: { cents: null, settledOn } },
     };
   };
 
@@ -107,7 +106,7 @@ export const rescheduleItem =
       ...household,
       items: upsert(household.items, rescheduled),
       records: {
-        ...recordsWithout(household.records, item, (each) => !isPending(each) || !keepsAmounts || !happens(each)),
+        ...recordsWithout(household.records, item, (each) => isSettled(each) || !keepsAmounts || !happens(each)),
         ...Object.fromEntries(
           paid.filter(happens).map(({ key, cents, settledOn }) => [key, { cents, settledOn }]),
         ),

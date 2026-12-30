@@ -12,9 +12,8 @@ import {
 import { contributedIn, goalProgressBefore, isInvestment, openGoals, withdrawnIn } from "./goals";
 import { type CategoryId, type Expense, type Goal, type Household, amountIn, firstMonth } from "./household";
 import { type Cents, totalCents } from "./money";
-import { type Occurrence, billsIn, chargedBillsIn, incomesIn, isPending, pendingBefore } from "./occurrences";
-
-const isSettled = (occurrence: Occurrence) => !isPending(occurrence);
+import { type Occurrence, billsIn, chargedBillsIn, incomesIn, isSettled, pendingBefore } from "./occurrences";
+import { isActiveIn } from "./schedule";
 
 const expensesIn = (household: Household, month: Month) =>
   household.expenses.filter(({ date }) => monthOf(date) === month);
@@ -23,10 +22,7 @@ export const dailyAllowance = (household: Household, month: Month) =>
   amountIn(household.weekly, month) * weeksPerMonth;
 
 export function costOfLiving(household: Household, month: Month) {
-  const activeBills = household.items.filter(
-    ({ direction, startMonth, endMonth }) =>
-      direction === "out" && startMonth <= month && (!endMonth || month <= endMonth),
-  );
+  const activeBills = household.items.filter((item) => item.direction === "out" && isActiveIn(item, month));
   const plannedFor = (kind: "monthly" | "yearly") =>
     activeBills
       .filter(({ schedule }) => schedule.kind === kind)
@@ -75,7 +71,7 @@ function plannedForGoal(household: Household, goal: Goal, month: Month, currentM
   return plannedWith(expected, month);
 }
 
-export function monthPlan(household: Household, month: Month, currentMonth = month) {
+export function monthPlan(household: Household, month: Month, currentMonth: Month) {
   const income = totalCents(incomesIn(household, month));
   const bills = totalCents(billsIn(household, month));
   const daily = dailyAllowance(household, month);
@@ -100,7 +96,7 @@ export function monthResult(household: Household, month: Month) {
 }
 
 export function monthProgress(household: Household, month: Month) {
-  const plan = monthPlan(household, month);
+  const plan = monthPlan(household, month, month);
   const result = monthResult(household, month);
   const contributed = contributedIn(openGoals(household), month);
   const covered =
@@ -166,7 +162,7 @@ function outlookFor(result: Cents, margin: Cents) {
 const yearLength = 13;
 
 function alreadyHappened(household: Household, month: Month) {
-  const plan = monthPlan(household, month);
+  const plan = monthPlan(household, month, month);
   const { daily, contributed, withdrawn } = monthResult(household, month);
   return {
     overdue: totalCents(pendingBefore(household, "out", month)),
