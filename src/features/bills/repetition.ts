@@ -24,6 +24,9 @@ export function repetitionOf(item: PlannedItem, month: Month): Repetition {
     : repetition;
 }
 
+export const sameRepetition = (a: Repetition, b: Repetition) =>
+  JSON.stringify([toSchedule(a), a.installment]) === JSON.stringify([toSchedule(b), b.installment]);
+
 export function toSchedule({ kind, yearlyMonth, installmentCount }: Repetition): Schedule | null {
   switch (kind) {
     case null:

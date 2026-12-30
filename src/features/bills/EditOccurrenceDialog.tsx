@@ -10,7 +10,7 @@ import { Dialog, DialogForm } from "../../ui/Dialog";
 import { Choice, InputField, MoneyField, SelectField } from "../../ui/fields";
 import { DueDayField } from "./DueDayField";
 import { RepetitionFields } from "./RepetitionFields";
-import { repetitionOf, startMonthOf, toSchedule } from "./repetition";
+import { repetitionOf, sameRepetition, startMonthOf, toSchedule } from "./repetition";
 
 type EditOccurrenceDialogProps = { occurrence: Occurrence; onClose: () => void };
 
@@ -24,7 +24,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   const [scope, setScope] = useState<OccurrenceEdit["scope"]>("thisMonth");
   const [initialRepetition] = useState(() => repetitionOf(item, month));
   const [repetition, setRepetition] = useState(initialRepetition);
-  const rescheduled = repetition !== initialRepetition;
+  const rescheduled = !sameRepetition(repetition, initialRepetition);
   const asksScope = !rescheduled && item.schedule.kind !== "once" && cents !== occurrence.cents;
 
   const keepsPayment = occurrence.settledOn !== null && item.schedule.kind !== "once";

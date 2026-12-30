@@ -68,6 +68,16 @@ it("marks a bill as paid and undoes it", async () => {
   expect(stored().records).toEqual({});
 });
 
+it("still asks where a new amount applies after the repetition goes back to what it was", async () => {
+  replaceHousehold(sample());
+  open("/contas");
+  fireEvent.click(await screen.findByRole("button", { name: /^Aluguel/ }));
+  fireEvent.click(dialog().getByRole("radio", { name: "Só uma vez" }));
+  fireEvent.click(dialog().getByRole("radio", { name: "Todo mês" }));
+  fill("Valor", "2000");
+  expect(dialog().getByRole("radio", { name: "Só em janeiro" })).toBeTruthy();
+});
+
 it("skips an income that did not come and keeps it repeating", async () => {
   replaceHousehold(sample());
   open("/contas?ver=entradas");
