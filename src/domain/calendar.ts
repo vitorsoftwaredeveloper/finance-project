@@ -72,7 +72,6 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 const longMonth = format({ month: "long" });
 const shortMonth = format({ month: "short" });
 
-export const weekdayName = format({ weekday: "long" });
 export const shortDate = format({ day: "2-digit", month: "2-digit", year: "numeric" });
 export const monthName = (month: Month) => longMonth(`${month}-01`);
 export const dayAndMonth = (day: Day) =>

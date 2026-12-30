@@ -1,7 +1,7 @@
 import { ChevronRight, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { type Day, dayNumber, daysBetween, monthName, monthOf, weekdayName } from "../../domain/calendar";
+import { type Day, dayNumber, daysBetween, monthName, monthOf } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
 import { type Occurrence, unpaidBillsBefore, unpaidBillsIn } from "../../domain/occurrences";
 import { monthProgress, savedInGoal, weekSummary } from "../../domain/summary";
@@ -19,14 +19,11 @@ const daysUntilReminder = 7;
 const nextBillsShown = 3;
 const textLink = "flex min-h-12 items-center font-semibold text-green underline underline-offset-4";
 
-const until = (end: Day, today: Day) =>
-  end === today ? "hoje" : `até ${weekdayName(end).replace("-feira", "")}, dia ${dayNumber(end)}`;
+const until = (end: Day, today: Day) => (end === today ? "hoje" : `até dia ${dayNumber(end)}`);
 
-function billsText(unpaid: Occurrence[], late: number, fromBefore: number) {
-  if (unpaid.length === 0 && fromBefore === 0) return "Tudo pago";
+function lateText(late: number, fromBefore: number) {
   return [
-    unpaid.length === 1 ? "1 conta" : `${unpaid.length} contas`,
-    late > 0 && (late === 1 ? "1 atrasada" : `${late} atrasadas`),
+    late > 0 && (late === 1 ? "1 conta atrasada" : `${late} contas atrasadas`),
     fromBefore > 0 && `${fromBefore} de meses anteriores`,
   ]
     .filter(Boolean)
@@ -51,6 +48,7 @@ export function HomePage() {
   const upcoming = [...fromBefore, ...unpaid];
   const late = unpaid.filter(({ due }) => due < today).length;
   const missing = unpaid.reduce((total, { cents }) => total + cents, 0);
+  const overdue = lateText(late, fromBefore.length);
   const saved = household.goals.reduce((total, goal) => total + savedInGoal(goal), 0);
   const daysWithoutBackup = daysBetween(household.lastBackupOn ?? household.startedOn, today);
   const name = monthName(month);
@@ -74,28 +72,38 @@ export function HomePage() {
       <div className="two-columns">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Card>
-            <h2 className="text-lg font-bold">Posso gastar {week.allowance === 0 ? "na semana" : until(week.end, today)}</h2>
-            {week.allowance === 0 ? (
-              <Link to="/ajustes" className={textLink}>
-                Definir valor
-              </Link>
-            ) : (
+            <h2 className="text-lg font-bold">Falta pagar</h2>
+            <BigAmount cents={missing} size={3.25} />
+            {plan.bills > 0 ? (
               <>
-                <BigAmount cents={Math.max(0, week.left)} size={3.25} />
-                <Ribbon label="Gasto na semana" value={week.allowance - week.left} total={week.allowance} />
-                {week.left < 0 ? (
-                  <p className="font-semibold text-tomato">Passou {formatMoney(-week.left)}</p>
-                ) : (
-                  <p className="text-soft">
-                    <span className="amount font-semibold text-ink">{formatMoney(week.allowance - week.left)}</span> gastos de{" "}
-                    <span className="amount">{formatMoney(week.allowance)}</span>
-                  </p>
-                )}
+                <Ribbon label="Contas pagas" value={plan.bills - missing} total={plan.bills} />
+                <p className="text-soft">
+                  <span className="amount font-semibold text-ink">{formatMoney(plan.bills - missing)}</span> já pagos de{" "}
+                  <span className="amount">{formatMoney(plan.bills)}</span>
+                </p>
               </>
+            ) : (
+              <p className="text-soft">Nenhuma conta este mês</p>
             )}
+            {overdue && <p className="font-semibold text-tomato">{overdue}</p>}
           </Card>
           <ul>
-            <LinkRow to="/contas" title="Contas a pagar" detail={billsText(unpaid, late, fromBefore.length)} value={formatMoney(missing)} />
+            {week.allowance === 0 ? (
+              <LinkRow to="/ajustes" title="Posso gastar na semana" value="Definir valor" />
+            ) : (
+              <LinkRow
+                to="/gastos"
+                title={`Posso gastar ${until(week.end, today)}`}
+                detail={
+                  week.left < 0 ? (
+                    <span className="font-semibold text-tomato">Passou {formatMoney(-week.left)}</span>
+                  ) : (
+                    `${formatMoney(week.allowance - week.left)} gastos de ${formatMoney(week.allowance)}`
+                  )
+                }
+                value={formatMoney(Math.max(0, week.left))}
+              />
+            )}
             <ExpandableRow
               title="Mês todo"
               detail={remaining > 0 ? `Ainda faltam ${formatMoney(remaining)}` : "Tudo coberto"}
