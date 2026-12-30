@@ -70,7 +70,7 @@ const goal = z.object({
 
 export const householdSchema = z.object({
   startedOn: day.transform(notBeforeFirstDay),
-  openingCents: cents,
+  openingCents: z.int().min(-maxCents).max(maxCents),
   marginPercent: z.int().min(0).max(100),
   reserveMonths: z.int().min(1).max(24),
   weekly: amountHistory,
