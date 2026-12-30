@@ -211,3 +211,12 @@ it("keeps a skipped month skipped when the bill is edited", async () => {
   expect(Object.values(stored().records)).toEqual([{ cents: 0, settledOn: "2027-01-10" }]);
   expect(stored().items.find(({ name }) => name === "Casa")?.amounts).toEqual([{ from: "2027-01", cents: 200_000 }]);
 });
+
+it("does not count a skipped bill as paid", async () => {
+  replaceHousehold(sample());
+  open("/contas");
+  fireEvent.click(await screen.findByRole("button", { name: /^Aluguel/ }));
+  fireEvent.click(dialog().getByRole("button", { name: "Não teve em janeiro" }));
+  press("Pagas");
+  expect(await screen.findByText("0 contas pagas")).toBeTruthy();
+});

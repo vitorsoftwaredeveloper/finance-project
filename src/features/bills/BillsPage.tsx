@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { type Month, addMonths, monthOf } from "../../domain/calendar";
 import { type PlannedItem, type Schedule, firstMonth } from "../../domain/household";
-import { type Occurrence, billsIn, incomesIn, isPending, isSettled, pendingBefore, yearlyBillsFrom } from "../../domain/occurrences";
+import { type Occurrence, billsIn, incomesIn, isPending, isSettled, isSkipped, pendingBefore, yearlyBillsFrom } from "../../domain/occurrences";
 import { formatMoney, totalCents } from "../../domain/money";
 import { asksForIncomes } from "../../paths";
 import { useToday } from "../../store/clock";
@@ -53,7 +53,7 @@ export function BillsPage() {
     month === currentMonth && view !== "paid" ? pendingBefore(household, direction, month) : [];
   const captions = {
     unpaid: bills.length > 0 && shown.length === 0 ? "Tudo pago" : count(shown.length, "conta a pagar", "contas a pagar"),
-    paid: count(shown.length, "conta paga", "contas pagas"),
+    paid: count(entries.paid.filter((bill) => !isSkipped(bill)).length, "conta paga", "contas pagas"),
     income: `${formatMoney(totalCents(incomes.filter(isSettled)))} já entraram`,
   };
 
