@@ -143,3 +143,52 @@ it("keeps used savings and closed goals in the copy", () => {
   }));
   expect(parse(serialize({ ...household, goals }, "2027-01-12"))).toMatchObject({ ok: true, household: { goals } });
 });
+
+const expenseOf = (id: string) =>
+  saveExpense({ id, date: "2027-01-11", cents: 500, category: "lazer", note: "" });
+
+const expenseIds = () => stored()?.expenses.map(({ id }) => id);
+
+it("keeps what another tab saved while this one was asleep", async () => {
+  const { replaceHousehold, change } = await openApp();
+  replaceHousehold(sample());
+  localStorage.setItem("meu-mes", serialize(expenseOf("other")(sample()), "2027-01-12"));
+  change(expenseOf("mine"));
+  expect(expenseIds()).toEqual(["1", "other", "mine"]);
+});
+
+it("does not undo over what another tab saved", async () => {
+  const { replaceHousehold, change, useStore } = await openApp();
+  const { renderHook } = await import("@testing-library/react");
+  replaceHousehold(sample());
+  change(expenseOf("mine"), "Gasto salvo");
+  const { notice } = renderHook(() => useStore()).result.current;
+  const saved = stored();
+  if (!saved) throw new Error("nothing stored");
+  localStorage.setItem("meu-mes", serialize(expenseOf("other")(saved), "2027-01-12"));
+  notice?.undo();
+  expect(expenseIds()).toEqual(["1", "mine", "other"]);
+});
+
+it("shows what another tab saved when it wakes up", async () => {
+  const { replaceHousehold, useStore } = await openApp();
+  const { act, renderHook } = await import("@testing-library/react");
+  replaceHousehold(sample());
+  const { result } = renderHook(() => useStore());
+  localStorage.setItem("meu-mes", serialize(expenseOf("other")(sample()), "2027-01-12"));
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(result.current.household?.expenses.map(({ id }) => id)).toEqual(["1", "other"]);
+});
+
+it("keeps unsaved changes in memory when the browser refuses to save", async () => {
+  const { replaceHousehold, change, useStore } = await openApp();
+  const { renderHook } = await import("@testing-library/react");
+  replaceHousehold(sample());
+  const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("full");
+  });
+  change(expenseOf("first"));
+  change(expenseOf("second"));
+  refuse.mockRestore();
+  expect(renderHook(() => useStore()).result.current.household?.expenses.map(({ id }) => id)).toEqual(["1", "first", "second"]);
+});
