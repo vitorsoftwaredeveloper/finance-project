@@ -19,6 +19,8 @@ export type Occurrence = {
   settledOn: Day | null;
 };
 
+export const isSkipped = ({ cents, settledOn }: Occurrence) => settledOn !== null && cents === 0;
+
 const occurrenceKey = (item: PlannedItem, month: Month) => `${month}/${item.id}`;
 
 export const installmentIn = (item: PlannedItem, month: Month) =>

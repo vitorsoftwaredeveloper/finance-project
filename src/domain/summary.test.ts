@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItem, contribute, editOccurrence, removeFrom, removeGoal, rescheduleItem, saveExpense, saveGoal, saveGoalStartedWith, settle, withdraw } from "./changes";
+import { addItem, contribute, editOccurrence, removeFrom, removeGoal, rescheduleItem, saveExpense, saveGoal, saveGoalStartedWith, settle, skip, withdraw } from "./changes";
 import { type CategoryId, type Goal, type Household, type Schedule, newHousehold, openGoals } from "./household";
 import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "./occurrences";
 import {
@@ -396,6 +396,24 @@ describe("investments", () => {
     const household = contribute(treasury, "2027-01-10", 50_000)(build());
     expect(monthResult(household, january)).toMatchObject({ spent: 0, contributed: 50_000, saved: 0, left: -50_000 });
     expect(spendingByCategory(household, january)).toEqual([]);
+  });
+});
+
+describe("a month without the bill or income", () => {
+  const start = () => build(item("Salário", 5000, 5, undefined, { direction: "in" }), item("Luz", 180, 15));
+  const skipped = (household: Household, name: string) => skip(named(household, january, name), "2027-01-20")(household);
+
+  it("stops waiting for it and keeps the next months", () => {
+    const household = skipped(skipped(start(), "Salário"), "Luz");
+    expect(yearAhead(household, "2027-02")[0]).toMatchObject({ opening: 0, pendingIncome: 0, overdue: 0, income: 500_000 });
+    expect(unpaidBillsBefore(household, "2027-02")).toEqual([]);
+    expect(spendingByCategory(household, january)).toEqual([]);
+  });
+
+  it("goes back to the usual amount when unmarked", () => {
+    const household = skipped(start(), "Luz");
+    const restored = settle(named(household, january, "Luz"), null)(household);
+    expect(named(restored, january, "Luz")).toMatchObject({ cents: 18_000, settledOn: null });
   });
 });
 

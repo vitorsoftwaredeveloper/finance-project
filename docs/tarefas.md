@@ -31,6 +31,7 @@ Valores guardados em centavos inteiros.
 - **Reserva de segurança:** 3 × custo de vida. O número de meses pode mudar.
 - **Preciso este mês:** fixas + sazonais que vencem no mês + parcelas do mês + semanada × 4 + sonhos. A margem aparece separada.
 - **Falta pagar:** contas do mês ainda não marcadas como pagas. As de meses anteriores aparecem à parte, só no mês atual, e não entram na soma.
+- **Não teve este mês:** uma conta ou entrada que se repete pode ser pulada em um mês; vale zero nele e segue normal nos outros.
 - **Posso gastar esta semana:** semanada − gastos do dia a dia lançados no bloco atual.
 - **Economia do mês:** entradas recebidas − tudo que saiu, sem contar o que foi guardado para sonhos como gasto.
 - **Saldo do ano:** o saldo final de cada mês abre o mês seguinte. No mês atual entram também as contas atrasadas (−), as entradas de meses anteriores sem marcar (+), o que passou do planejado no dia a dia ou no guardado (−) e o que foi tirado do guardado (+).

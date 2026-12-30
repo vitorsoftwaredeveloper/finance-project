@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { monthName, monthOf, today } from "../../domain/calendar";
-import { type OccurrenceEdit, editOccurrence, removeFrom, rescheduleItem } from "../../domain/changes";
+import { type OccurrenceEdit, editOccurrence, removeFrom, rescheduleItem, skip } from "../../domain/changes";
 import type { Cents } from "../../domain/money";
 import type { Occurrence } from "../../domain/occurrences";
 import { change } from "../../store/householdStore";
@@ -47,6 +47,14 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
     onClose();
   }
 
+  const canSkip = occurrence.settledOn === null && (item.schedule.kind === "monthly" || item.schedule.kind === "yearly");
+  const skipText = `${item.direction === "in" ? "Não entrou" : "Não teve"} em ${monthName(month)}`;
+
+  function skipMonth() {
+    change(skip(occurrence, today()), `${item.name}: ${skipText.toLowerCase()}`);
+    onClose();
+  }
+
   function remove() {
     change(removeFrom(occurrence), `${item.name}: ${keepsPayment ? "não repete mais" : "apagada"}`);
     onClose();
@@ -82,6 +90,11 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
         <InputField label="Nome" value={name} onChange={setName} required pattern=".*\S.*" maxLength={80} />
         {item.direction === "out" && (
           <SelectField label="Tipo" value={category} options={billCategoryOptions} onChange={setCategory} />
+        )}
+        {canSkip && (
+          <Button tone="quiet" onClick={skipMonth}>
+            {skipText}
+          </Button>
         )}
       </DialogForm>
     </Dialog>

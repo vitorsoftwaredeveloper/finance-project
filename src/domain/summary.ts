@@ -131,7 +131,7 @@ export function spendingByCategory(household: Household, month: Month): Category
     groups.set(category, group);
     return group;
   };
-  for (const bill of billsIn(household, month).filter(({ settledOn }) => settledOn)) {
+  for (const bill of billsIn(household, month).filter(({ settledOn, cents }) => settledOn && cents > 0)) {
     const group = groupFor(bill.item.category);
     group.bills.push(bill);
     group.cents += bill.cents;

@@ -152,9 +152,13 @@ export const settle =
     ...household,
     records: {
       ...household.records,
-      [key]: { cents: settledOn || cents !== amountIn(item.amounts, month) ? cents : null, settledOn },
+      [key]: { cents: settledOn || (cents > 0 && cents !== amountIn(item.amounts, month)) ? cents : null, settledOn },
     },
   });
+
+export const skip =
+  ({ key }: Occurrence, date: Day): Change =>
+  (household) => ({ ...household, records: { ...household.records, [key]: { cents: 0, settledOn: date } } });
 
 export const removeFrom =
   ({ item, month }: Occurrence): Change =>
