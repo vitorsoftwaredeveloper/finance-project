@@ -312,6 +312,22 @@ describe("payments already made", () => {
     expect(named(yearly, "2028-02", "Clube").cents).toBe(20_000);
   });
 
+  it("are not duplicated when other bills were marked in the same month", () => {
+    const household = build(item("Clube", 180, 5), item("Luz", 100, 5), item("Água", 90, 5), pay("Clube"), pay("Luz"), pay("Água"));
+    const stopped = removeFrom(named(household, january, "Clube"))(household);
+    expect(paidIn(stopped, january)).toBe(paidIn(household, january));
+    const moved = rescheduleItem(named(household, january, "Clube"), {
+      name: "Clube",
+      category: "casa",
+      dueDay: 5,
+      cents: 18_000,
+      schedule: { kind: "yearly", monthNumber: 6 },
+      startMonth: january,
+      validFrom: january,
+    })(household);
+    expect(paidIn(moved, january)).toBe(paidIn(household, january));
+  });
+
   it("can be deleted once they no longer repeat", () => {
     const household = clube(january);
     const stopped = removeFrom(named(household, january, "Clube"))(household);

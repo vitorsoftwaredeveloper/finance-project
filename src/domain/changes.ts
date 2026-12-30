@@ -69,8 +69,7 @@ const recordsWithout = (records: Records, item: PlannedItem, drop: (month: Month
   );
 
 const settledOccurrences = (household: Household, item: PlannedItem) =>
-  Object.keys(household.records)
-    .map((key) => key.slice(0, 7))
+  [...new Set(Object.keys(household.records).map((key) => key.slice(0, 7)))]
     .filter((month) => household.records[recordKey(item, month)]?.settledOn)
     .flatMap((month) => occurrencesIn({ ...household, items: [item] }, month));
 
