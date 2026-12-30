@@ -25,7 +25,7 @@ export const isSettled = (occurrence: Occurrence) => !isPending(occurrence);
 
 export const isLate = (occurrence: Occurrence, today: Day) => isPending(occurrence) && occurrence.due < today;
 
-export function occurrenceOf(item: PlannedItem, month: Month, records: Records): Occurrence {
+function occurrenceOf(item: PlannedItem, month: Month, records: Records): Occurrence {
   const key = occurrenceKey(item, month);
   const record = records[key];
   return {
