@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { monthName } from "../../domain/calendar";
-import { type OccurrenceEdit, editOccurrence, removeFrom } from "../../domain/changes";
+import { monthName, monthOf, today } from "../../domain/calendar";
+import { type OccurrenceEdit, editOccurrence, removeFrom, rescheduleItem } from "../../domain/changes";
 import type { Cents } from "../../domain/money";
 import type { Occurrence } from "../../domain/occurrences";
 import { change } from "../../store/householdStore";
@@ -9,22 +9,37 @@ import { billCategoryOptions } from "../../ui/categories";
 import { Dialog, DialogForm } from "../../ui/Dialog";
 import { Choice, InputField, MoneyField, SelectField } from "../../ui/fields";
 import { DueDayField } from "./DueDayField";
+import { RepetitionFields } from "./RepetitionFields";
+import { repetitionOf, startMonthOf, toSchedule } from "./repetition";
 
 type EditOccurrenceDialogProps = { occurrence: Occurrence; onClose: () => void };
 
 export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDialogProps) {
   const { item, month } = occurrence;
+  const currentMonth = monthOf(today());
   const [name, setName] = useState(item.name);
   const [cents, setCents] = useState<Cents | null>(occurrence.cents);
   const [dueDay, setDueDay] = useState(String(item.dueDay));
   const [category, setCategory] = useState(item.category);
   const [scope, setScope] = useState<OccurrenceEdit["scope"]>("thisMonth");
-  const repeats = item.schedule.kind !== "once";
+  const [initialRepetition] = useState(() => repetitionOf(item, month));
+  const [repetition, setRepetition] = useState(initialRepetition);
+  const rescheduled = repetition !== initialRepetition;
+  const asksScope = !rescheduled && item.schedule.kind !== "once" && cents !== occurrence.cents;
 
   function submit() {
-    if (cents === null) return;
+    const schedule = toSchedule(repetition);
+    if (cents === null || schedule === null) return;
+    const details = { name: name.trim(), cents, dueDay: Number(dueDay), category };
     change(
-      editOccurrence(occurrence, { name: name.trim(), cents, dueDay: Number(dueDay), category, scope }),
+      rescheduled
+        ? rescheduleItem(occurrence, {
+            ...details,
+            schedule,
+            startMonth: startMonthOf(repetition, month, item.startMonth),
+            validFrom: month < currentMonth ? month : currentMonth,
+          })
+        : editOccurrence(occurrence, { ...details, scope }),
       `${name.trim()}: alterada`,
     );
     onClose();
@@ -50,7 +65,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
           <MoneyField label="Valor" cents={cents} onChange={setCents} required />
           <DueDayField label="Dia" value={dueDay} onChange={setDueDay} />
         </div>
-        {repeats && cents !== occurrence.cents && (
+        {asksScope && (
           <Choice
             label="O novo valor vale"
             value={scope}
@@ -61,6 +76,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
             onChange={setScope}
           />
         )}
+        <RepetitionFields direction={item.direction} value={repetition} onChange={setRepetition} />
         <InputField label="Nome" value={name} onChange={setName} required pattern=".*\S.*" maxLength={80} />
         {item.direction === "out" && (
           <SelectField label="Tipo" value={category} options={billCategoryOptions} onChange={setCategory} />

@@ -68,6 +68,24 @@ export const editOccurrence =
     };
   };
 
+type Reschedule = Omit<OccurrenceEdit, "scope"> & {
+  schedule: Schedule;
+  startMonth: Month;
+  validFrom: Month;
+};
+
+export const rescheduleItem =
+  ({ item, key, settledOn }: Occurrence, { cents, validFrom, ...details }: Reschedule): Change =>
+  (household) => ({
+    ...household,
+    items: upsert(household.items, {
+      ...item,
+      ...details,
+      amounts: withAmountFrom(item.amounts, validFrom, cents),
+    }),
+    records: { ...household.records, [key]: { cents: null, settledOn } },
+  });
+
 export const settle =
   ({ key, cents }: Occurrence, settledOn: Day | null): Change =>
   (household) => ({

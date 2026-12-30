@@ -30,6 +30,7 @@ export function OccurrenceRow({ occurrence, today, onOpen }: OccurrenceRowProps)
   const details = [
     dueText(occurrence, today),
     item.schedule.kind === "installments" && `parcela ${installmentIn(item, month)} de ${item.schedule.count}`,
+    item.schedule.kind === "yearly" && "uma vez por ano",
   ].filter(Boolean);
 
   return (

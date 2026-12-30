@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addItem, contribute, editOccurrence, removeFrom, saveExpense, saveGoal, settle } from "./changes";
+import { addItem, contribute, editOccurrence, removeFrom, rescheduleItem, saveExpense, saveGoal, settle } from "./changes";
 import { type CategoryId, type Household, type Schedule, newHousehold } from "./household";
-import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsUntil } from "./occurrences";
+import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsUntil, yearlyBillsFrom } from "./occurrences";
 import {
   costOfLiving,
   goalTarget,
@@ -250,5 +250,32 @@ describe("spending and year", () => {
 
   it("shows savings only since the household started", () => {
     expect(savingsHistory(family(), "2027-02", 6).map(({ month }) => month)).toEqual(["2027-01", "2027-02"]);
+  });
+});
+
+describe("changing how often a bill repeats", () => {
+  const monthlyByMistake = build(item("IPVA", 2_433, 10));
+  const reschedule = (schedule: Schedule, cents = 243_300) =>
+    rescheduleItem(named(monthlyByMistake, january, "IPVA"), {
+      name: "IPVA",
+      category: "transporte",
+      dueDay: 10,
+      cents,
+      schedule,
+      startMonth: january,
+      validFrom: january,
+    })(monthlyByMistake);
+
+  it("charges a yearly bill only in its month", () => {
+    const fixed = reschedule({ kind: "yearly", monthNumber: 3 });
+    expect(billsIn(monthlyByMistake, "2027-02")).toHaveLength(1);
+    const charged = ["2027-01", "2027-02", "2027-03", "2027-04", "2028-03"].map((month) => billsIn(fixed, month).length);
+    expect(charged).toEqual([0, 0, 1, 0, 1]);
+    expect(yearlyBillsFrom(fixed, january).map(({ month }) => month)).toEqual(["2027-03"]);
+  });
+
+  it("uses the new amount together with the new repetition", () => {
+    const fixed = reschedule({ kind: "yearly", monthNumber: 1 }, 250_000);
+    expect(named(fixed, january, "IPVA").cents).toBe(250_000);
   });
 });

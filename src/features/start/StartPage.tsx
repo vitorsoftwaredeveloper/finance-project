@@ -95,10 +95,23 @@ export function StartPage() {
     {
       question: "Quais contas chegam todo mês?",
       content: (
+        <>
+          <p className="text-soft">IPVA e outras anuais vêm a seguir.</p>
+          <SuggestionStep
+            bills={answers.monthlyBills}
+            onChange={(monthlyBills) => answer({ monthlyBills })}
+            createCustom={() => draft("", "outros", monthly, true)}
+          />
+        </>
+      ),
+    },
+    {
+      question: "O que só aparece uma vez por ano?",
+      content: (
         <SuggestionStep
-          bills={answers.monthlyBills}
-          onChange={(monthlyBills) => answer({ monthlyBills })}
-          createCustom={() => draft("", "outros", monthly, true)}
+          bills={answers.yearlyBills}
+          onChange={(yearlyBills) => answer({ yearlyBills })}
+          createCustom={() => draft("", "outros", yearly(1), true)}
         />
       ),
     },
@@ -114,16 +127,6 @@ export function StartPage() {
           />
           <p className="text-soft">Não sabe? Divida o gasto do mês por 4.</p>
         </div>
-      ),
-    },
-    {
-      question: "O que só aparece uma vez por ano?",
-      content: (
-        <SuggestionStep
-          bills={answers.yearlyBills}
-          onChange={(yearlyBills) => answer({ yearlyBills })}
-          createCustom={() => draft("", "outros", yearly(1), true)}
-        />
       ),
     },
     {

@@ -59,6 +59,11 @@ export function occurrencesIn(household: Household, month: Month): Occurrence[] 
 export const billsIn = (household: Household, month: Month) =>
   occurrencesIn(household, month).filter(({ item }) => item.direction === "out");
 
+export const yearlyBillsFrom = (household: Household, month: Month) =>
+  monthsFrom(month, 12)
+    .flatMap((each) => billsIn(household, each))
+    .filter(({ item }) => item.schedule.kind === "yearly");
+
 export const incomesIn = (household: Household, month: Month) =>
   occurrencesIn(household, month).filter(({ item }) => item.direction === "in");
 

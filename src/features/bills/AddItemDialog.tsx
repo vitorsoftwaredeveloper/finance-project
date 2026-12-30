@@ -1,51 +1,34 @@
 import { useState } from "react";
-import { type Month, addMonths, monthNumber } from "../../domain/calendar";
+import type { Month } from "../../domain/calendar";
 import { addItem } from "../../domain/changes";
-import type { CategoryId, PlannedItem, Schedule } from "../../domain/household";
+import type { CategoryId, PlannedItem } from "../../domain/household";
 import type { Cents } from "../../domain/money";
 import { change } from "../../store/householdStore";
 import { billCategoryOptions } from "../../ui/categories";
 import { Dialog, DialogForm } from "../../ui/Dialog";
-import { Choice, InputField, MoneyField, SelectField } from "../../ui/fields";
+import { InputField, MoneyField, SelectField } from "../../ui/fields";
 import { DueDayField } from "./DueDayField";
-import { monthOptions } from "./monthOptions";
-
-type Repetition = Schedule["kind"];
-
-const repetitions: { value: Repetition; label: string }[] = [
-  { value: "monthly", label: "Todo mês" },
-  { value: "yearly", label: "Todo ano" },
-  { value: "installments", label: "Parcelada" },
-  { value: "once", label: "Só uma vez" },
-];
+import { RepetitionFields } from "./RepetitionFields";
+import { type Repetition, newRepetition, startMonthOf, toSchedule } from "./repetition";
 
 const wording = {
   in: { title: "Nova entrada", placeholder: "Salário", day: "Dia em que entra", submit: "Adicionar entrada" },
   out: { title: "Nova conta", placeholder: "Luz", day: "Dia do vencimento", submit: "Adicionar conta" },
 };
 
-type AddItemDialogProps = { direction: PlannedItem["direction"]; month: Month; onClose: () => void };
+type AddItemDialogProps = { direction: PlannedItem["direction"]; month: Month; repeats: Repetition["kind"]; onClose: () => void };
 
-export function AddItemDialog({ direction, month, onClose }: AddItemDialogProps) {
+export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDialogProps) {
   const [name, setName] = useState("");
   const [cents, setCents] = useState<Cents | null>(null);
   const [dueDay, setDueDay] = useState("5");
-  const [repetition, setRepetition] = useState<Repetition>("monthly");
-  const [yearlyMonth, setYearlyMonth] = useState(String(monthNumber(month)));
-  const [installment, setInstallment] = useState("1");
-  const [installmentCount, setInstallmentCount] = useState("");
+  const [repetition, setRepetition] = useState(() => newRepetition(repeats, month));
   const [category, setCategory] = useState<CategoryId>("casa");
   const text = wording[direction];
 
-  const schedules: Record<Repetition, () => Schedule> = {
-    monthly: () => ({ kind: "monthly" }),
-    yearly: () => ({ kind: "yearly", monthNumber: Number(yearlyMonth) }),
-    installments: () => ({ kind: "installments", count: Number(installmentCount) }),
-    once: () => ({ kind: "once" }),
-  };
-
   function submit() {
-    if (cents === null) return;
+    const schedule = toSchedule(repetition);
+    if (cents === null || schedule === null) return;
     change(
       addItem({
         name: name.trim(),
@@ -53,8 +36,8 @@ export function AddItemDialog({ direction, month, onClose }: AddItemDialogProps)
         category,
         cents,
         dueDay: Number(dueDay),
-        schedule: schedules[repetition](),
-        startMonth: repetition === "installments" ? addMonths(month, 1 - Number(installment)) : month,
+        schedule,
+        startMonth: startMonthOf(repetition, month, month),
       }),
       `${name.trim()}: adicionada`,
     );
@@ -69,21 +52,7 @@ export function AddItemDialog({ direction, month, onClose }: AddItemDialogProps)
           <MoneyField label="Valor" cents={cents} onChange={setCents} required />
           <DueDayField label="Dia" description={text.day} value={dueDay} onChange={setDueDay} />
         </div>
-        <Choice
-          label="Repete"
-          value={repetition}
-          options={direction === "in" ? repetitions.filter(({ value }) => value !== "installments") : repetitions}
-          onChange={setRepetition}
-        />
-        {repetition === "yearly" && (
-          <SelectField label="Mês" value={yearlyMonth} options={monthOptions} onChange={setYearlyMonth} />
-        )}
-        {repetition === "installments" && (
-          <div className="grid grid-cols-2 items-end gap-3">
-            <InputField label="Parcela atual" type="number" inputMode="numeric" min={1} max={installmentCount || 600} required value={installment} onChange={setInstallment} />
-            <InputField label="Total de parcelas" type="number" inputMode="numeric" min={1} max={600} required value={installmentCount} onChange={setInstallmentCount} />
-          </div>
-        )}
+        <RepetitionFields direction={direction} value={repetition} onChange={setRepetition} />
         {direction === "out" && (
           <SelectField label="Tipo" value={category} options={billCategoryOptions} onChange={setCategory} />
         )}
