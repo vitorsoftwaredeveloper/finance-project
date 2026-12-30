@@ -34,7 +34,8 @@ Valores guardados em centavos inteiros.
 
 ## Situação em 30/12/2026
 
-Feitas: 2 (falta publicar), 3 a 14, 15 (falta testar em celular real) e 16. A tarefa 1 foi resolvida pelo protótipo.
+Feitas: 2 a 14, 15 (falta testar em celular real) e 16. A tarefa 1 foi resolvida pelo protótipo.
+No ar em https://meu-mes-two.vercel.app; cada push na `main` publica.
 Faltam: 17 (teste com pessoas de idades diferentes), 18 e 19.
 
 ## Tarefas
