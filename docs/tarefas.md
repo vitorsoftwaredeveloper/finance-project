@@ -36,6 +36,8 @@ Valores guardados em centavos inteiros.
 - **Economia do mês:** entradas recebidas − tudo que saiu, sem contar o que foi guardado para sonhos como gasto.
 - **Saldo inicial:** o que havia no banco no dia 1º do mês em que a família começou. Contas, entradas e gastos desde o dia 1º contam por cima dele.
 - **Saldo do ano:** o saldo final de cada mês abre o mês seguinte. No mês atual entram também as contas atrasadas (−), as entradas de meses anteriores sem marcar (+), o que passou do planejado no dia a dia ou no guardado (−) e o que foi tirado do guardado (+).
+- **Parcela em andamento:** cadastrada na parcela 5 de 10, conta da 5 em diante; as anteriores não viram atraso.
+- **Sonho no Ano:** os meses seguintes contam com o que o plano já terá guardado; completo o sonho, ele sai da conta.
 - **Usar ou retirar:** o dinheiro tirado de um sonho ou investimento volta para o saldo do mês; a compra é lançada como gasto. Sonho usado continua completo; reserva e investimentos voltam a pedir o valor por mês.
 - **Apagar sonho ou investimento:** não muda meses passados. O que saiu do saldo desde o início volta no dia em que foi apagado; o que já existia antes não entra no saldo.
 
