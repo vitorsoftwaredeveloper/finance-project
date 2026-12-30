@@ -71,7 +71,16 @@ export const incomesIn = (household: Household, month: Month) =>
 export const unpaidBillsIn = (household: Household, month: Month) =>
   billsIn(household, month).filter(({ settledOn }) => !settledOn);
 
-export function unpaidBillsBefore(household: Household, month: Month) {
+export const pendingIncomesIn = (household: Household, month: Month) =>
+  incomesIn(household, month).filter(({ settledOn }) => !settledOn);
+
+function monthsBefore(household: Household, month: Month) {
   const start = monthOf(household.startedOn);
-  return monthsFrom(start, monthsBetween(start, month)).flatMap((each) => unpaidBillsIn(household, each));
+  return monthsFrom(start, monthsBetween(start, month));
 }
+
+export const unpaidBillsBefore = (household: Household, month: Month) =>
+  monthsBefore(household, month).flatMap((each) => unpaidBillsIn(household, each));
+
+export const pendingIncomesBefore = (household: Household, month: Month) =>
+  monthsBefore(household, month).flatMap((each) => pendingIncomesIn(household, each));

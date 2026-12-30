@@ -92,8 +92,18 @@ it("warns when the browser refuses to save", async () => {
   refuse.mockRestore();
 });
 
-it("opens copies saved by the first version", () => {
+it.each([1, 2])("opens copies saved by version %i", (version) => {
   const household = sample();
-  const text = JSON.stringify({ app: "meu-mes", version: 1, savedOn: "2027-01-01", household });
+  const text = JSON.stringify({ app: "meu-mes", version, savedOn: "2027-01-01", household });
   expect(parse(text)).toEqual({ ok: true, household, savedOn: "2027-01-01" });
+});
+
+it("keeps used savings and closed goals in the copy", () => {
+  const household = sample();
+  const goals = household.goals.map((goal) => ({
+    ...goal,
+    withdrawals: [{ id: "1", date: "2027-01-10", cents: 100 }],
+    closed: true,
+  }));
+  expect(parse(serialize({ ...household, goals }, "2027-01-12"))).toMatchObject({ ok: true, household: { goals } });
 });

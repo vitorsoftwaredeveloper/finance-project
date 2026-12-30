@@ -52,6 +52,8 @@ const expense = z.object({
   note: z.string().max(120),
 });
 
+const savingsEntries = z.array(z.object({ id: z.string().min(1), date: day, cents }));
+
 const goal = z.object({
   id: z.string().min(1),
   name,
@@ -61,7 +63,9 @@ const goal = z.object({
     z.object({ kind: z.literal("open"), cents: cents.optional() }),
   ]),
   monthly: amountHistory,
-  contributions: z.array(z.object({ id: z.string().min(1), date: day, cents })),
+  contributions: savingsEntries,
+  withdrawals: savingsEntries.optional(),
+  closed: z.boolean().optional(),
 });
 
 export const householdSchema = z.object({
@@ -86,6 +90,8 @@ export type CategoryId = (typeof categoryIds)[number];
 export type AmountHistory = z.infer<typeof amountHistory>;
 
 export const isInvestment = ({ target }: Goal) => target.kind !== "amount";
+
+export const openGoals = ({ goals }: Household) => goals.filter(({ closed }) => !closed);
 
 export const newId = () => crypto.randomUUID();
 

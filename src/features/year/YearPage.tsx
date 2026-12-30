@@ -21,13 +21,18 @@ const signed = (cents: Cents) => `${cents > 0 ? "+" : ""}${formatMoney(cents)}`;
 
 type MonthDetailsProps = { entry: YearMonth; special: { key: string; name: string; cents: Cents }[] };
 
-function MonthDetails({ entry: { opening, overdue, income, needed, closing, outlook }, special }: MonthDetailsProps) {
+function MonthDetails({ entry, special }: MonthDetailsProps) {
+  const { opening, overdue, pendingIncome, beyondPlan, withdrawn, income, needed, closing, outlook } = entry;
+  const line = (key: string, label: string, cents: Cents) => (cents === 0 ? [] : [{ key, label, cents, included: false }]);
   const lines = [
     { key: "opening", label: "Tinha antes", cents: opening, included: false },
     { key: "income", label: "Entra", cents: income, included: false },
-    ...(overdue > 0 ? [{ key: "overdue", label: "Contas atrasadas", cents: -overdue, included: false }] : []),
+    ...line("pendingIncome", "Entradas sem marcar", pendingIncome),
+    ...line("withdrawn", "Tirou do guardado", withdrawn),
+    ...line("overdue", "Contas atrasadas", -overdue),
     { key: "needed", label: "Precisa", cents: -needed, included: false },
     ...special.map(({ key, name, cents }) => ({ key, label: `inclui ${name}`, cents, included: true })),
+    ...line("beyondPlan", "Passou do planejado", -beyondPlan),
   ];
   return (
     <>
@@ -87,8 +92,7 @@ export function YearPage() {
             </thead>
             <tbody>
               {year.map((entry) => {
-                const { month, income, needed } = entry;
-                const result = income - needed;
+                const { month, income, needed, result } = entry;
                 const isOpen = open === month;
                 return (
                   <Fragment key={month}>

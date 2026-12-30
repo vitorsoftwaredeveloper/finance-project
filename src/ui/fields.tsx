@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { type Cents, formatMoneyInput, parseMoney } from "../domain/money";
+import { type Cents, formatMoney, formatMoneyInput, parseMoney } from "../domain/money";
 
 const inputStyle =
   "min-h-12 w-full min-w-0 rounded-xl border border-soft bg-surface px-4 text-base text-ink placeholder:text-soft";
@@ -72,18 +72,23 @@ type MoneyFieldProps = {
   size?: "normal" | "hero";
   required?: boolean;
   allowZero?: boolean;
+  max?: Cents;
   autoFocus?: boolean;
 };
 
-export function MoneyField({ label, cents, onChange, size = "normal", required = false, allowZero = false, autoFocus = false }: MoneyFieldProps) {
+export function MoneyField({ label, cents, onChange, size = "normal", required = false, allowZero = false, max, autoFocus = false }: MoneyFieldProps) {
   const [text, setText] = useState(cents === null ? "" : formatMoneyInput(cents));
   const input = useRef<HTMLInputElement>(null);
-  const invalid = text !== "" && parseMoney(text) === null;
-  const needsAmount = required && !allowZero && parseMoney(text) === 0;
+  const typed = parseMoney(text);
+  const unreadable = text !== "" && typed === null;
+  const aboveMax = max !== undefined && typed !== null && typed > max;
+  const invalid = unreadable || aboveMax;
+  const hint = aboveMax ? `O máximo é ${formatMoney(max)}.` : formatHint;
+  const needsAmount = required && !allowZero && typed === 0;
 
   useEffect(() => {
-    input.current?.setCustomValidity(invalid ? formatHint : needsAmount ? "Digite um valor maior que zero." : "");
-  }, [invalid, needsAmount]);
+    input.current?.setCustomValidity(invalid ? hint : needsAmount ? "Digite um valor maior que zero." : "");
+  }, [invalid, hint, needsAmount]);
 
   const hero = size === "hero";
   return (
@@ -122,7 +127,7 @@ export function MoneyField({ label, cents, onChange, size = "normal", required =
           </div>
           {invalid && (
             <p id={`${id}-error`} className="text-tomato">
-              {formatHint}
+              {hint}
             </p>
           )}
         </>

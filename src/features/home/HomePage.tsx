@@ -2,8 +2,9 @@ import { ChevronRight, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { type Day, dayNumber, daysBetween, monthName, monthOf } from "../../domain/calendar";
+import { openGoals } from "../../domain/household";
 import { formatMoney } from "../../domain/money";
-import { type Occurrence, unpaidBillsBefore, unpaidBillsIn } from "../../domain/occurrences";
+import { type Occurrence, pendingIncomesBefore, pendingIncomesIn, unpaidBillsBefore, unpaidBillsIn } from "../../domain/occurrences";
 import { monthProgress, savedInGoal, weekSummary } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
@@ -47,9 +48,14 @@ export function HomePage() {
   const fromBefore = unpaidBillsBefore(household, month);
   const upcoming = [...fromBefore, ...unpaid];
   const late = unpaid.filter(({ due }) => due < today).length;
+  const lateIncomes = [
+    ...pendingIncomesBefore(household, month),
+    ...pendingIncomesIn(household, month).filter(({ due }) => due < today),
+  ];
+  const lateIncome = lateIncomes.reduce((total, { cents }) => total + cents, 0);
   const missing = unpaid.reduce((total, { cents }) => total + cents, 0);
   const overdue = lateText(late, fromBefore.length);
-  const saved = household.goals.reduce((total, goal) => total + savedInGoal(goal), 0);
+  const saved = openGoals(household).reduce((total, goal) => total + savedInGoal(goal), 0);
   const daysWithoutBackup = daysBetween(household.lastBackupOn ?? household.startedOn, today);
   const name = monthName(month);
 
@@ -88,6 +94,14 @@ export function HomePage() {
             {overdue && <p className="font-semibold text-tomato">{overdue}</p>}
           </Card>
           <ul>
+            {lateIncomes.length > 0 && (
+              <LinkRow
+                to="/contas?ver=entradas"
+                title={lateIncomes.length === 1 ? "1 entrada sem marcar" : `${lateIncomes.length} entradas sem marcar`}
+                detail="Já entrou? Marque para acertar o saldo"
+                value={formatMoney(lateIncome)}
+              />
+            )}
             {week.allowance === 0 ? (
               <LinkRow to="/ajustes" title="Posso gastar na semana" value="Definir valor" />
             ) : (

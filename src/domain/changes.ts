@@ -192,9 +192,23 @@ export const saveGoalStartedWith =
     return contribute(goal, dayIn(monthBefore, 31), cents)(household);
   };
 
+export const withdraw = (goal: Goal, date: Day, cents: Cents): Change =>
+  saveGoal({ ...goal, withdrawals: [...(goal.withdrawals ?? []), { id: newId(), date, cents }] });
+
 export const removeGoal =
-  (id: string): Change =>
-  (household) => ({ ...household, goals: without(household.goals, id) });
+  (goal: Goal, date: Day): Change =>
+  (household) => {
+    const startMonth = monthOf(household.startedOn);
+    const total = (entries: { cents: Cents }[]) => entries.reduce((sum, { cents }) => sum + cents, 0);
+    const takenFromMonths = total(goal.contributions.filter((each) => monthOf(each.date) >= startMonth));
+    const withdrawn = total(goal.withdrawals ?? []);
+    if (takenFromMonths === 0 && withdrawn === 0) {
+      return { ...household, goals: without(household.goals, goal.id) };
+    }
+    const returned = Math.min(takenFromMonths, total(goal.contributions) - withdrawn);
+    const closed = { ...goal, closed: true };
+    return (returned > 0 ? withdraw(closed, date, returned) : saveGoal(closed))(household);
+  };
 
 export const contribute = (goal: Goal, date: Day, cents: Cents): Change =>
   saveGoal({ ...goal, contributions: [...goal.contributions, { id: newId(), date, cents }] });

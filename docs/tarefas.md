@@ -27,13 +27,15 @@ Valores guardados em centavos inteiros.
 - **Semanas do mês:** quatro blocos, como na planilha: dias 1 a 8, 9 a 15, 16 a 22 e 23 ao fim.
 - **Custo de vida mensal:** (sonhos, sem a reserva nem os investimentos + fixas + semanada × 4 + sazonais do ano ÷ 12) + margem. A margem começa em 20% e pode mudar.
 - **Investimentos:** ficam na tela Investimentos, com a reserva de segurança; os sonhos ficam numa lista embaixo. A reserva e os sonhos têm meta; nos investimentos ela é opcional. O valor por mês entra no que o mês precisa, mas não no custo de vida nem na reserva. O que já estava investido não desconta do mês.
-- **Sobraram, no Resumo:** entradas recebidas − gastos − guardado e investido.
+- **Sobraram, no Resumo:** entradas recebidas − gastos − guardado e investido + tirado do guardado.
 - **Reserva de segurança:** 3 × custo de vida. O número de meses pode mudar.
 - **Preciso este mês:** fixas + sazonais que vencem no mês + parcelas do mês + semanada × 4 + sonhos. A margem aparece separada.
 - **Falta pagar:** contas do mês ainda não marcadas como pagas. As de meses anteriores aparecem à parte, só no mês atual, e não entram na soma.
 - **Posso gastar esta semana:** semanada − gastos do dia a dia lançados no bloco atual.
 - **Economia do mês:** entradas recebidas − tudo que saiu, sem contar o que foi guardado para sonhos como gasto.
-- **Saldo do ano:** o saldo final de cada mês abre o mês seguinte.
+- **Saldo do ano:** o saldo final de cada mês abre o mês seguinte. No mês atual entram também as contas atrasadas (−), as entradas de meses anteriores sem marcar (+), o que passou do planejado no dia a dia ou no guardado (−) e o que foi tirado do guardado (+).
+- **Usar ou retirar:** o dinheiro tirado de um sonho ou investimento volta para o saldo do mês; a compra é lançada como gasto. Sonho usado continua completo; reserva e investimentos voltam a pedir o valor por mês.
+- **Apagar sonho ou investimento:** não muda meses passados. O que saiu do saldo desde o início volta no dia em que foi apagado; o que já existia antes não entra no saldo.
 
 ## Situação em 30/12/2026
 

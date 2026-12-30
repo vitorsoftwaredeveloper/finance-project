@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addItem, contribute, editOccurrence, removeFrom, rescheduleItem, saveExpense, saveGoal, saveGoalStartedWith, settle } from "./changes";
-import { type CategoryId, type Goal, type Household, type Schedule, newHousehold } from "./household";
+import { addItem, contribute, editOccurrence, removeFrom, removeGoal, rescheduleItem, saveExpense, saveGoal, saveGoalStartedWith, settle, withdraw } from "./changes";
+import { type CategoryId, type Goal, type Household, type Schedule, newHousehold, openGoals } from "./household";
 import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "./occurrences";
 import {
   costOfLiving,
+  goalProgress,
   goalTarget,
   monthPlan,
   monthProgress,
   monthResult,
+  savedInGoal,
   savingsHistory,
   spendingByCategory,
   weekSummary,
@@ -395,4 +397,88 @@ describe("investments", () => {
     expect(monthResult(household, january)).toMatchObject({ spent: 0, contributed: 50_000, saved: 0, left: -50_000 });
     expect(spendingByCategory(household, january)).toEqual([]);
   });
+});
+
+describe("real balance", () => {
+  const salary = item("Salário", 5000, 5, undefined, { direction: "in" });
+  const openingIn = (household: Household, month: string) => yearAhead(household, month)[0]?.opening;
+  const closingIn = (household: Household, month: string) => yearAhead(household, month)[0]?.closing;
+  const goalNamed = (household: Household, name: string) => {
+    const found = household.goals.find((goal) => goal.name === name);
+    if (!found) throw new Error(`${name} not found`);
+    return found;
+  };
+  const onTrip = (apply: (goal: Goal) => (household: Household) => Household) => (household: Household) =>
+    apply(goalNamed(household, "Viagem"))(household);
+  const save = (reais: number, date: string) => onTrip((goal) => contribute(goal, date, reais * 100));
+  const use = (reais: number, date: string) => onTrip((goal) => withdraw(goal, date, reais * 100));
+  const erase = (date: string) => onTrip((goal) => removeGoal(goal, date));
+
+  it("expects income from earlier months that was never marked", () => {
+    const forgotten = build(salary, item("Aluguel", 2000, 5), pay("Aluguel"));
+    const [february, march] = yearAhead(forgotten, "2027-02");
+    expect(february?.pendingIncome).toBe(500_000);
+    expect(march?.pendingIncome).toBe(0);
+    expect(february?.closing).toBe(closingIn(pay("Salário")(forgotten), "2027-02"));
+  });
+
+  it("takes overspending in the current month out of what should be left", () => {
+    const within = build(salary, spend(1000, "2027-01-10"));
+    expect(closingIn(within, january)).toBe(closingIn(build(salary), january));
+    const beyond = build(salary, spend(9000, "2027-01-10"));
+    expect(yearAhead(beyond, january)[0]).toMatchObject({
+      beyondPlan: 720_000,
+      result: -400_000,
+      closing: -400_000,
+      outlook: "tight",
+    });
+  });
+
+  it("takes extra savings in the current month out of what should be left", () => {
+    const household = build(trip, save(800, "2027-01-10"));
+    expect(yearAhead(household, january)[0]?.beyondPlan).toBe(30_000);
+  });
+
+  it("charges a trip paid with savings only once", () => {
+    const start = build(salary, pay("Salário"), trip);
+    const travelled = build(salary, pay("Salário"), trip, save(3000, "2027-01-10"), use(3000, "2027-02-10"), spend(3000, "2027-02-10", "lazer"));
+    expect((openingIn(start, "2027-03") ?? 0) - (openingIn(travelled, "2027-03") ?? 0)).toBe(300_000);
+  });
+
+  it("does not ask again for a dream that was already used", () => {
+    const household = build(trip, save(3000, "2027-01-10"), use(3000, "2027-01-20"));
+    const goal = goalNamed(household, "Viagem");
+    expect([savedInGoal(goal), goalProgress(goal)]).toEqual([0, 300_000]);
+    expect(monthPlan(household, "2027-02").goals).toBe(0);
+  });
+
+  it("asks again for a reserve that was used", () => {
+    const start = build();
+    const [reserve] = start.goals;
+    if (!reserve) throw new Error("reserve missing");
+    const planned: Goal = { ...reserve, monthly: [{ from: january, cents: 1_000_000 }] };
+    const full = contribute(planned, "2027-01-10", 648_000)(start);
+    expect(monthPlan(full, "2027-02").goals).toBe(0);
+    const used = withdraw(goalNamed(full, reserve.name), "2027-01-20", 100_000)(full);
+    expect(monthPlan(used, "2027-02").goals).toBe(100_000);
+  });
+
+  it("keeps earlier months still when a dream is erased", () => {
+    const before = build(salary, pay("Salário"), trip, save(1000, "2027-01-10"));
+    const erased = erase("2027-02-10")(before);
+    expect(openGoals(erased).map(({ name }) => name)).toEqual(["Reserva de segurança"]);
+    expect(monthResult(erased, january)).toEqual(monthResult(before, january));
+    expect(monthResult(erased, "2027-02").withdrawn).toBe(100_000);
+    expect(monthPlan(erased, "2027-02").goals).toBe(0);
+  });
+
+  it("does not turn money saved before the start into balance when a dream is erased", () => {
+    const household = build(onTripStartedWith(9000), save(1000, "2027-01-10"), erase("2027-02-10"));
+    expect(openingIn(household, "2027-03")).toBe(0);
+    expect(build(onTripStartedWith(9000), erase("2027-02-10")).goals).toHaveLength(1);
+  });
+
+  function onTripStartedWith(reais: number) {
+    return (household: Household) => saveGoalStartedWith(goalNamed(trip(household), "Viagem"), reais * 100)(household);
+  }
 });

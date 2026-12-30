@@ -8,9 +8,9 @@ import {
   weekOf,
   weeksPerMonth,
 } from "./calendar";
-import { type CategoryId, type Expense, type Goal, type Household, amountIn, isInvestment } from "./household";
+import { type CategoryId, type Expense, type Goal, type Household, amountIn, isInvestment, openGoals } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, billsIn, incomesIn, unpaidBillsBefore } from "./occurrences";
+import { type Occurrence, billsIn, incomesIn, pendingIncomesBefore, unpaidBillsBefore } from "./occurrences";
 
 const sum = (entries: { cents: Cents }[]) =>
   entries.reduce((total, { cents }) => total + cents, 0);
@@ -18,7 +18,24 @@ const sum = (entries: { cents: Cents }[]) =>
 const expensesIn = (household: Household, month: Month) =>
   household.expenses.filter(({ date }) => monthOf(date) === month);
 
-export const savedInGoal = (goal: Goal) => sum(goal.contributions);
+export const withdrawnFromGoal = ({ withdrawals = [] }: Goal) => sum(withdrawals);
+
+export const savedInGoal = (goal: Goal) => sum(goal.contributions) - withdrawnFromGoal(goal);
+
+export const goalProgress = (goal: Goal) =>
+  isInvestment(goal) ? savedInGoal(goal) : sum(goal.contributions);
+
+const goalBefore = (goal: Goal, month: Month): Goal => ({
+  ...goal,
+  contributions: goal.contributions.filter(({ date }) => monthOf(date) < month),
+  withdrawals: goal.withdrawals?.filter(({ date }) => monthOf(date) < month),
+});
+
+const contributedIn = (goals: Goal[], month: Month) =>
+  sum(goals.flatMap(({ contributions }) => contributions).filter(({ date }) => monthOf(date) === month));
+
+const withdrawnIn = (goals: Goal[], month: Month) =>
+  sum(goals.flatMap(({ withdrawals = [] }) => withdrawals).filter(({ date }) => monthOf(date) === month));
 
 export function costOfLiving(household: Household, month: Month) {
   const activeBills = household.items.filter(
@@ -29,7 +46,7 @@ export function costOfLiving(household: Household, month: Month) {
     activeBills
       .filter(({ schedule }) => schedule.kind === kind)
       .reduce((total, { amounts }) => total + amountIn(amounts, month), 0);
-  const goals = household.goals
+  const goals = openGoals(household)
     .filter((goal) => !isInvestment(goal))
     .reduce((total, { monthly }) => total + amountIn(monthly, month), 0);
   const subtotal =
@@ -55,15 +72,14 @@ function plannedForGoal(household: Household, goal: Goal, month: Month) {
   const monthly = amountIn(goal.monthly, month);
   const target = goalTarget(household, goal, month);
   if (target === null) return monthly;
-  const savedBefore = sum(goal.contributions.filter(({ date }) => monthOf(date) < month));
-  return Math.min(monthly, Math.max(0, target - savedBefore));
+  return Math.min(monthly, Math.max(0, target - goalProgress(goalBefore(goal, month))));
 }
 
 export function monthPlan(household: Household, month: Month) {
   const income = sum(incomesIn(household, month));
   const bills = sum(billsIn(household, month));
   const daily = amountIn(household.weekly, month) * weeksPerMonth;
-  const goals = household.goals.reduce(
+  const goals = openGoals(household).reduce(
     (total, goal) => total + plannedForGoal(household, goal, month),
     0,
   );
@@ -76,24 +92,22 @@ export function monthResult(household: Household, month: Month) {
   const received = sum(incomesIn(household, month).filter(({ settledOn }) => settledOn));
   const paidBills = sum(billsIn(household, month).filter(({ settledOn }) => settledOn));
   const daily = sum(expensesIn(household, month));
-  const contributed = sum(
-    household.goals
-      .flatMap(({ contributions }) => contributions)
-      .filter(({ date }) => monthOf(date) === month),
-  );
+  const contributed = contributedIn(household.goals, month);
+  const withdrawn = withdrawnIn(household.goals, month);
   const spent = paidBills + daily;
   const saved = received - spent;
-  return { received, paidBills, daily, contributed, spent, saved, left: saved - contributed };
+  return { received, paidBills, daily, contributed, withdrawn, spent, saved, left: saved - contributed + withdrawn };
 }
 
 export function monthProgress(household: Household, month: Month) {
   const plan = monthPlan(household, month);
   const result = monthResult(household, month);
+  const contributed = contributedIn(openGoals(household), month);
   const covered =
     result.paidBills +
     Math.min(result.daily, plan.daily) +
-    Math.min(result.contributed, plan.goals);
-  return { plan, covered, contributed: result.contributed };
+    Math.min(contributed, plan.goals);
+  return { plan, covered, contributed };
 }
 
 export function weekSummary(household: Household, day: Day) {
@@ -134,18 +148,35 @@ export type YearMonth = {
   month: Month;
   opening: Cents;
   overdue: Cents;
+  pendingIncome: Cents;
+  beyondPlan: Cents;
+  withdrawn: Cents;
   income: Cents;
   needed: Cents;
+  result: Cents;
   closing: Cents;
   outlook: "tight" | "attention" | "calm";
 };
 
-function outlookFor({ income, needed, margin }: ReturnType<typeof monthPlan>) {
-  if (income < needed) return "tight";
-  return income - needed < margin ? "attention" : "calm";
+function outlookFor(result: Cents, margin: Cents) {
+  if (result < 0) return "tight";
+  return result < margin ? "attention" : "calm";
 }
 
 const yearLength = 13;
+
+function alreadyHappened(household: Household, month: Month) {
+  const plan = monthPlan(household, month);
+  const { daily, contributed, withdrawn } = monthResult(household, month);
+  return {
+    overdue: sum(unpaidBillsBefore(household, month)),
+    pendingIncome: sum(pendingIncomesBefore(household, month)),
+    beyondPlan: Math.max(0, daily - plan.daily) + Math.max(0, contributed - plan.goals),
+    withdrawn,
+  };
+}
+
+const nothingYet = { overdue: 0, pendingIncome: 0, beyondPlan: 0, withdrawn: 0 };
 
 export function yearAhead(household: Household, currentMonth: Month): YearMonth[] {
   const start = monthOf(household.startedOn);
@@ -155,16 +186,18 @@ export function yearAhead(household: Household, currentMonth: Month): YearMonth[
   return monthsFrom(currentMonth, yearLength).map((month) => {
     const plan = monthPlan(household, month);
     const opening = balance;
-    const overdue = month === currentMonth ? sum(unpaidBillsBefore(household, month)) : 0;
-    balance += plan.income - plan.needed - overdue;
+    const actual = month === currentMonth ? alreadyHappened(household, month) : nothingYet;
+    const result = plan.income - plan.needed - actual.beyondPlan + actual.withdrawn;
+    balance += result - actual.overdue + actual.pendingIncome;
     return {
       month,
       opening,
-      overdue,
+      ...actual,
       income: plan.income,
       needed: plan.needed,
+      result,
       closing: balance,
-      outlook: outlookFor(plan),
+      outlook: outlookFor(result, plan.margin),
     };
   });
 }

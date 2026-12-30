@@ -1,17 +1,18 @@
-import { X } from "lucide-react";
 import { useState } from "react";
-import { type Month, shortDate } from "../../domain/calendar";
+import { type Month, today } from "../../domain/calendar";
 import { removeGoal, saveGoal, saveGoalStartedWith } from "../../domain/changes";
 import { type Goal, amountIn, newId, withAmountFrom } from "../../domain/household";
-import { type Cents, formatMoney } from "../../domain/money";
+import type { Cents } from "../../domain/money";
+import { savedInGoal } from "../../domain/summary";
 import { change } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogForm } from "../../ui/Dialog";
 import { InputField, MoneyField } from "../../ui/fields";
+import { SavingsEntries } from "./SavingsEntries";
 
 const wording = {
-  dream: { title: "Novo sonho", placeholder: "Viagem", monthly: "Guardar por mês", list: "Já guardado" },
-  investment: { title: "Novo investimento", placeholder: "Tesouro Direto", monthly: "Investir por mês", list: "Já investido" },
+  dream: { title: "Novo sonho", placeholder: "Viagem", monthly: "Guardar por mês", list: "Já guardado", taken: "Já usado" },
+  investment: { title: "Novo investimento", placeholder: "Tesouro Direto", monthly: "Investir por mês", list: "Já investido", taken: "Já retirado" },
 };
 
 export type GoalKind = keyof typeof wording;
@@ -25,6 +26,8 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
   );
   const [monthly, setMonthly] = useState<Cents | null>(goal ? amountIn(goal.monthly, month) : null);
   const [contributions, setContributions] = useState(goal?.contributions ?? []);
+  const [withdrawals, setWithdrawals] = useState(goal?.withdrawals ?? []);
+  const available = goal ? savedInGoal({ ...goal, contributions, withdrawals }) : 0;
   const [startedWith, setStartedWith] = useState<Cents | null>(null);
   const isEmpty = contributions.length === 0;
   const reserve = target?.kind === "reserve";
@@ -38,13 +41,14 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
       target,
       monthly: withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0),
       contributions,
+      ...(withdrawals.length > 0 && { withdrawals }),
     };
     change(isEmpty && startedWith ? saveGoalStartedWith(edited, startedWith) : saveGoal(edited), `${edited.name}: salvo`);
     onClose();
   }
 
-  function remove({ id }: Goal) {
-    change(removeGoal(id), `${name}: apagado`);
+  function remove(removed: Goal) {
+    change(removeGoal(removed, today()), `${name}: apagado`);
     onClose();
   }
 
@@ -80,29 +84,17 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
         )}
         <MoneyField label={text.monthly} cents={monthly} onChange={setMonthly} />
         {isEmpty && <MoneyField label="Já tenho" cents={startedWith} onChange={setStartedWith} />}
-        {contributions.length > 0 && (
-          <section>
-            <h3 className="font-semibold">{text.list}</h3>
-            <ul>
-              {contributions.map(({ id, date, cents }) => (
-                <li key={id} className="flex items-center justify-between border-b border-line last:border-0">
-                  <span className="text-soft">{shortDate(date)}</span>
-                  <span className="flex items-center">
-                    <span className="amount font-semibold">{formatMoney(cents)}</span>
-                    <button
-                      type="button"
-                      aria-label={`Tirar ${formatMoney(cents)} de ${shortDate(date)}`}
-                      onClick={() => setContributions(contributions.filter((each) => each.id !== id))}
-                      className="pressable -mr-3 grid size-12 place-items-center rounded-full"
-                    >
-                      <X aria-hidden size={20} />
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <SavingsEntries
+          title={text.list}
+          entries={contributions}
+          canRemove={({ cents }) => cents <= available}
+          onRemove={(id) => setContributions(contributions.filter((each) => each.id !== id))}
+        />
+        <SavingsEntries
+          title={text.taken}
+          entries={withdrawals}
+          onRemove={(id) => setWithdrawals(withdrawals.filter((each) => each.id !== id))}
+        />
       </DialogForm>
     </Dialog>
   );

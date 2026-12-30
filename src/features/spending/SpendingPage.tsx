@@ -35,7 +35,7 @@ export function SpendingPage() {
   const month = chosenMonth ?? currentMonth;
 
   const isCurrent = month === currentMonth;
-  const { received, daily, spent, contributed, left } = monthResult(household, month);
+  const { received, daily, spent, contributed, withdrawn, left } = monthResult(household, month);
   const allowance = monthPlan(household, month).daily;
   const ranking = spendingByCategory(household, month);
   const previousMonth = addMonths(month, -1);
@@ -59,6 +59,11 @@ export function SpendingPage() {
             {contributed > 0 && (
               <p className="text-soft">
                 Guardei e investi <span className="amount font-semibold text-ink">{formatMoney(contributed)}</span>
+              </p>
+            )}
+            {withdrawn > 0 && (
+              <p className="text-soft">
+                Tirei do guardado <span className="amount font-semibold text-ink">{formatMoney(withdrawn)}</span>
               </p>
             )}
             <p className={left < 0 ? "font-semibold text-tomato" : "text-soft"}>

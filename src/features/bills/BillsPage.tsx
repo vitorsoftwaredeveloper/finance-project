@@ -1,8 +1,9 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { type Month, addMonths, monthOf } from "../../domain/calendar";
 import type { PlannedItem, Schedule } from "../../domain/household";
-import { type Occurrence, billsIn, incomesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "../../domain/occurrences";
+import { type Occurrence, billsIn, incomesIn, pendingIncomesBefore, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "../../domain/occurrences";
 import { formatMoney } from "../../domain/money";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
@@ -34,7 +35,8 @@ export function BillsPage() {
   const currentMonth = monthOf(today);
   const [chosenMonth, setMonth] = useState<Month | null>(null);
   const month = chosenMonth ?? currentMonth;
-  const [view, setView] = useState<View>("unpaid");
+  const [search] = useSearchParams();
+  const [view, setView] = useState<View>(search.get("ver") === "entradas" ? "income" : "unpaid");
   const [adding, setAdding] = useState<NewItem | null>(null);
   const [editing, setEditing] = useState<Occurrence | null>(null);
 
@@ -45,7 +47,12 @@ export function BillsPage() {
     income: incomesIn(household, month),
   };
   const shown = entries[view];
-  const fromBefore = view === "unpaid" && month === currentMonth ? unpaidBillsBefore(household, month) : [];
+  const pendingBefore = {
+    unpaid: unpaidBillsBefore,
+    paid: () => [],
+    income: pendingIncomesBefore,
+  };
+  const fromBefore = month === currentMonth ? pendingBefore[view](household, month) : [];
   const captions = {
     unpaid: bills.length > 0 && shown.length === 0 ? "Tudo pago" : count(shown.length, "conta a pagar", "contas a pagar"),
     paid: count(shown.length, "conta paga", "contas pagas"),
