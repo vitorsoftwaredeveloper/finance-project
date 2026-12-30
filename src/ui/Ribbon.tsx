@@ -1,8 +1,8 @@
 import { formatMoney, type Cents } from "../domain/money";
 
-type RibbonProps = { label: string; value: Cents; total: Cents; size?: "large" | "small" };
+type RibbonProps = { label: string; value: Cents; total: Cents };
 
-export function Ribbon({ label, value, total, size = "small" }: RibbonProps) {
+export function Ribbon({ label, value, total }: RibbonProps) {
   const percent = total > 0 ? Math.min(100, (value / total) * 100) : 0;
   return (
     <div
@@ -12,7 +12,7 @@ export function Ribbon({ label, value, total, size = "small" }: RibbonProps) {
       aria-valuemax={100}
       aria-valuenow={Math.round(percent)}
       aria-valuetext={`${formatMoney(value)} de ${formatMoney(total)}`}
-      className={`overflow-hidden rounded-full bg-track ${size === "large" ? "h-5" : "h-2.5"}`}
+      className="h-3 overflow-hidden rounded-full bg-track"
     >
       <div
         className="h-full rounded-full bg-green transition-[clip-path] duration-500 ease-out"

@@ -1,67 +1,36 @@
-import { type ReactNode, useState } from "react";
-import { clockDay, dayAndMonth, monthOf, shortDate, today } from "../../domain/calendar";
+import { useState } from "react";
+import { clockDay, dayAndMonth, monthOf, shortDate, weeksPerMonth } from "../../domain/calendar";
 import { type Change, setPreferences, setWeekly } from "../../domain/changes";
-import { type Household, amountIn } from "../../domain/household";
-import type { Cents } from "../../domain/money";
+import { amountIn } from "../../domain/household";
+import { formatMoney, formatMoneyInput, maxCents, parseMoney } from "../../domain/money";
+import { costOfLiving, monthPlan } from "../../domain/summary";
 import { saveBackup } from "../../store/backup";
+import { useToday } from "../../store/clock";
 import { change, replaceHousehold, useHousehold } from "../../store/householdStore";
+import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Card";
 import { Dialog, DialogForm } from "../../ui/Dialog";
-import { InputField, MoneyField } from "../../ui/fields";
 import { Page } from "../../ui/Page";
+import { ButtonRow } from "../../ui/Row";
+import { Stepper } from "../../ui/Stepper";
 import { OpenBackup } from "./OpenBackup";
+import { OpeningBalanceDialog } from "./OpeningBalanceDialog";
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="grid max-w-xl gap-4 border-b border-line pb-8 last:border-0">
-    <h2 className="text-lg font-bold">{title}</h2>
-    {children}
-  </section>
-);
+const weeklyStep = 1_000;
+const marginStep = 5;
 
-const planOf = ({ weekly, openingCents, marginPercent, reserveMonths }: Household) => [weekly, openingCents, marginPercent, reserveMonths];
-
-function PlanForm({ household }: { household: Household }) {
-  const month = monthOf(today());
-  const [weekly, setWeeklyCents] = useState<Cents | null>(amountIn(household.weekly, month));
-  const [opening, setOpening] = useState<Cents | null>(household.openingCents);
-  const [margin, setMargin] = useState(String(household.marginPercent));
-  const [reserve, setReserve] = useState(String(household.reserveMonths));
-
-  function savePlan() {
-    if (weekly === null || opening === null) return;
-    const apply: Change = (current) =>
-      setPreferences({
-        openingCents: opening,
-        marginPercent: Number(margin),
-        reserveMonths: Number(reserve),
-      })(setWeekly(month, weekly)(current));
-    change(apply, "Ajustes salvos");
-  }
-
-  return (
-    <form
-      className="grid gap-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        savePlan();
-      }}
-    >
-      <MoneyField label="Para gastar por semana" cents={weekly} onChange={setWeeklyCents} required allowZero />
-      <MoneyField label={`Quanto tinha no banco em ${dayAndMonth(household.startedOn)}?`} cents={opening} onChange={setOpening} required allowZero />
-      <div className="grid gap-5 sm:grid-cols-2 sm:items-end sm:gap-3">
-        <InputField label="Folga para imprevistos (%)" type="number" inputMode="numeric" min={0} max={100} required value={margin} onChange={setMargin} />
-        <InputField label="Reserva (meses)" type="number" inputMode="numeric" min={1} max={24} required value={reserve} onChange={setReserve} />
-      </div>
-      <Button type="submit" className="sm:justify-self-start">
-        Salvar ajustes
-      </Button>
-    </form>
-  );
-}
+const parseWhole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : null);
+const adjust = (apply: Change) => change(apply, "Ajustes salvos");
 
 export function SettingsPage() {
   const household = useHousehold();
-  const [erasing, setErasing] = useState(false);
+  const month = monthOf(useToday());
+  const [open, setOpen] = useState<"opening" | "erasing" | null>(null);
+  const close = () => setOpen(null);
+  const weekly = amountIn(household.weekly, month);
+  const { needed, margin } = monthPlan(household, month);
+  const openingTitle = `No banco em ${dayAndMonth(household.startedOn)}`;
 
   async function backup() {
     const savedOn = clockDay();
@@ -71,30 +40,73 @@ export function SettingsPage() {
 
   return (
     <Page title="Ajustes">
-      <Section title="Cópia dos dados">
-        <p>
-          Seus dados ficam só neste aparelho.{" "}
-          {household.lastBackupOn ? `Última cópia: ${shortDate(household.lastBackupOn)}.` : "Você ainda não tem cópia."}
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button onClick={() => void backup()}>Salvar cópia</Button>
-          <OpenBackup label="Abrir cópia" />
+      <div className="two-columns">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          <Card>
+            <h2 className="text-lg font-bold">Com esse plano, o mês precisa de</h2>
+            <BigAmount cents={needed} size={2.75} />
+          </Card>
+          <ul>
+            <Stepper
+              label="Gastar por semana"
+              detail={`${formatMoney(weekly * weeksPerMonth)} no mês`}
+              value={weekly}
+              step={weeklyStep}
+              min={0}
+              max={maxCents}
+              format={formatMoney}
+              formatInput={formatMoneyInput}
+              parse={parseMoney}
+              onChange={(cents) => adjust(setWeekly(month, cents))}
+            />
+            <Stepper
+              label="Folga para imprevistos"
+              detail={`O ideal é sobrar ${formatMoney(margin)}`}
+              value={household.marginPercent}
+              step={marginStep}
+              min={0}
+              max={100}
+              format={(percent) => `${percent}%`}
+              parse={parseWhole}
+              onChange={(marginPercent) => adjust(setPreferences({ marginPercent }))}
+            />
+            <Stepper
+              label="Tamanho da reserva"
+              detail={`${formatMoney(costOfLiving(household, month) * household.reserveMonths)} para juntar`}
+              value={household.reserveMonths}
+              step={1}
+              min={1}
+              max={24}
+              format={(months) => (months === 1 ? "1 mês" : `${months} meses`)}
+              parse={parseWhole}
+              onChange={(reserveMonths) => adjust(setPreferences({ reserveMonths }))}
+            />
+          </ul>
         </div>
-        <p className="text-soft">Quem abrir o arquivo consegue ler os dados.</p>
-      </Section>
 
-      <Section title="Planejamento">
-        <PlanForm key={JSON.stringify(planOf(household))} household={household} />
-      </Section>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          <ul>
+            <ButtonRow title={openingTitle} value={formatMoney(household.openingCents)} onClick={() => setOpen("opening")} />
+          </ul>
+          <section className="grid gap-3">
+            <h2 className="text-lg font-bold">Seus dados</h2>
+            <p>
+              Ficam só neste aparelho.{" "}
+              {household.lastBackupOn ? `Última cópia: ${shortDate(household.lastBackupOn)}.` : "Você ainda não tem cópia."}
+            </p>
+            <Button onClick={() => void backup()}>Salvar cópia</Button>
+            <OpenBackup label="Abrir cópia" />
+            <p className="text-soft">Quem abrir o arquivo consegue ler os dados.</p>
+            <Button tone="danger" onClick={() => setOpen("erasing")}>
+              Apagar tudo
+            </Button>
+          </section>
+        </div>
+      </div>
 
-      <Section title="Recomeçar">
-        <Button tone="danger" onClick={() => setErasing(true)} className="-ml-5 justify-self-start">
-          Apagar tudo
-        </Button>
-      </Section>
-
-      {erasing && (
-        <Dialog title="Apagar tudo?" onClose={() => setErasing(false)}>
+      {open === "opening" && <OpeningBalanceDialog title={openingTitle} openingCents={household.openingCents} onClose={close} />}
+      {open === "erasing" && (
+        <Dialog title="Apagar tudo?" onClose={close}>
           <DialogForm submitLabel="Apagar tudo" onSubmit={() => replaceHousehold(null)}>
             <p>Contas, gastos e sonhos somem deste aparelho. Sem uma cópia, não dá para recuperar.</p>
           </DialogForm>

@@ -26,7 +26,7 @@ export function MonthPicker({ month, min, max, onChange }: MonthPickerProps) {
       <button type="button" aria-label="Mês anterior" disabled={month <= min} onClick={() => onChange(addMonths(month, -1))} className={arrow}>
         <ChevronLeft aria-hidden />
       </button>
-      <span aria-live="polite" className="w-36 min-w-0 shrink text-center font-semibold">
+      <span aria-live="polite" className="w-32 min-w-0 shrink text-center font-semibold">
         {monthTitle(month)}
       </span>
       <button type="button" aria-label="Próximo mês" disabled={month >= max} onClick={() => onChange(addMonths(month, 1))} className={arrow}>

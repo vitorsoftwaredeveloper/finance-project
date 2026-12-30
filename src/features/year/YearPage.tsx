@@ -1,95 +1,149 @@
-import { ChevronDown, TriangleAlert } from "lucide-react";
-import { monthName, monthOf, monthTitle } from "../../domain/calendar";
-import { formatMoney } from "../../domain/money";
+import { ChevronDown } from "lucide-react";
+import { Fragment, useState } from "react";
+import { type Month, dayAndMonth, monthName, monthOf, monthTitle, shortMonthName } from "../../domain/calendar";
+import { type Cents, formatMoney } from "../../domain/money";
 import { billsIn } from "../../domain/occurrences";
 import { type YearMonth, yearAhead } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { Page } from "../../ui/Page";
 
-const outlookLabels: Record<YearMonth["outlook"], string | null> = {
-  tight: "Aperta",
-  attention: "Pouca folga",
-  calm: null,
-};
+const namedMonths = 2;
 
 function headline(year: YearMonth[]) {
-  const tight = year.find(({ outlook }) => outlook === "tight");
-  if (!tight) return "Nenhum mês aperta";
-  return `${monthName(tight.month)}: faltam ${formatMoney(tight.needed - tight.income)}`;
+  const tight = year.filter(({ outlook }) => outlook === "tight").map(({ month }) => monthName(month));
+  if (tight.length === 0) return "Nenhum mês aperta";
+  if (tight.length > namedMonths) return `${tight.length} meses apertam`;
+  return `${tight.join(" e ")} ${tight.length === 1 ? "aperta" : "apertam"}`;
+}
+
+const signed = (cents: Cents) => `${cents > 0 ? "+" : ""}${formatMoney(cents)}`;
+
+type MonthDetailsProps = { entry: YearMonth; special: { key: string; name: string; cents: Cents }[] };
+
+function MonthDetails({ entry: { opening, overdue, income, needed, closing, outlook }, special }: MonthDetailsProps) {
+  const lines = [
+    { key: "opening", label: "Tinha antes", cents: opening, included: false },
+    { key: "income", label: "Entra", cents: income, included: false },
+    ...(overdue > 0 ? [{ key: "overdue", label: "Contas atrasadas", cents: -overdue, included: false }] : []),
+    { key: "needed", label: "Precisa", cents: -needed, included: false },
+    ...special.map(({ key, name, cents }) => ({ key, label: `inclui ${name}`, cents, included: true })),
+  ];
+  return (
+    <>
+      <dl className="grid gap-2 rounded-xl bg-mint p-4">
+        {lines.map(({ key, label, cents, included }) => (
+          <div key={key} className={`flex flex-wrap justify-between gap-x-4 ${included ? "pl-4 text-soft" : ""}`}>
+            <dt className="min-w-0 text-soft wrap-anywhere">{label}</dt>
+            <dd className="amount">{formatMoney(cents)}</dd>
+          </div>
+        ))}
+        <div className="flex flex-wrap justify-between gap-x-4 border-t-2 border-ink pt-2 font-bold">
+          <dt>Deve sobrar no banco</dt>
+          <dd className={`amount ${closing < 0 ? "text-tomato" : ""}`}>{formatMoney(closing)}</dd>
+        </div>
+      </dl>
+      {outlook === "attention" && <p className="pt-2 text-soft">Sobra menos do que a sua folga para imprevistos.</p>}
+    </>
+  );
 }
 
 export function YearPage() {
   const household = useHousehold();
-  const year = yearAhead(household, monthOf(useToday()));
-  const scale = Math.max(1, ...year.flatMap(({ income, needed }) => [income, needed]));
+  const currentMonth = monthOf(useToday());
+  const [open, setOpen] = useState<Month | null>(null);
+  const year = yearAhead(household, currentMonth);
   const hasIncome = year.some(({ income }) => income > 0);
+  const thisYear = currentMonth.slice(0, 4);
+  const unusual = year
+    .flatMap(({ month }) => billsIn(household, month))
+    .filter(({ item }) => item.schedule.kind === "yearly" || item.schedule.kind === "once");
+
+  const longName = (month: Month) => (month.startsWith(thisYear) ? monthName(month) : monthTitle(month));
+  const shortName = (month: Month) => `${shortMonthName(month)}${month.startsWith(thisYear) ? "" : `/${month.slice(2, 4)}`}`;
+  const amountCell = "amount whitespace-normal wrap-anywhere border-t border-line py-1 pl-2 text-right";
 
   return (
     <Page title="Ano">
-      <p className="text-3xl font-bold text-balance text-green wrap-anywhere first-letter:uppercase">
-        {hasIncome ? headline(year) : "Adicione uma entrada em Contas"}
-      </p>
-      <div className="flex flex-wrap gap-x-6 gap-y-1 text-soft">
-        <span className="flex items-center gap-2">
-          <span aria-hidden className="h-3 w-6 rounded-sm bg-green" /> Precisa
-        </span>
-        <span className="flex items-center gap-2">
-          <span aria-hidden className="h-5 w-1 rounded-sm bg-ink" /> Entra
-        </span>
-      </div>
-      <ol className="border-t border-line">
-        {year.map(({ month, opening, overdue, income, needed, closing, outlook }) => {
-          const label = outlookLabels[outlook];
-          const tight = outlook === "tight";
-          const special = billsIn(household, month).filter(({ item }) => item.schedule.kind !== "monthly");
-          return (
-            <li key={month} className="border-b border-line">
-              <details className="group">
-                <summary className="grid list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 py-4 wide:grid-cols-[14rem_1fr_9rem_1.5rem] [&::-webkit-details-marker]:hidden">
-                  <span className="flex flex-wrap items-center gap-x-2">
-                    <span className="font-semibold">{monthTitle(month)}</span>
-                    {label && (
-                      <span className={`flex items-center gap-1 text-[0.95rem] ${tight ? "font-bold text-tomato" : "text-soft"}`}>
-                        {tight && <TriangleAlert aria-hidden size={18} />}
-                        {label}
-                      </span>
+      <div className="two-columns">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+          <h2 className="text-3xl font-bold text-balance wrap-anywhere first-letter:uppercase">
+            {hasIncome ? headline(year) : "Adicione uma entrada em Contas"}
+          </h2>
+          <table className="w-full text-[0.95rem]">
+            <thead>
+              <tr className="text-right text-soft [&>th]:py-2 [&>th]:pl-2 [&>th]:font-semibold">
+                <th scope="col" className="pl-0! text-left">
+                  Mês
+                </th>
+                <th scope="col" className="hidden sm:table-cell">
+                  Entra
+                </th>
+                <th scope="col" className="max-[22rem]:hidden">
+                  Precisa
+                </th>
+                <th scope="col">Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {year.map((entry) => {
+                const { month, income, needed } = entry;
+                const result = income - needed;
+                const isOpen = open === month;
+                return (
+                  <Fragment key={month}>
+                    <tr>
+                      <th scope="row" className="border-t border-line text-left font-semibold">
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => setOpen(isOpen ? null : month)}
+                          className="flex min-h-12 w-full items-center gap-1 text-left first-letter:uppercase"
+                        >
+                          <span className="hidden first-letter:uppercase sm:inline-block">{longName(month)}</span>
+                          <span className="inline-block first-letter:uppercase sm:hidden">{shortName(month)}</span>
+                          <ChevronDown aria-hidden size={18} className={`shrink-0 text-soft transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`} />
+                        </button>
+                      </th>
+                      <td className={`${amountCell} hidden sm:table-cell`}>{formatMoney(income)}</td>
+                      <td className={`${amountCell} max-[22rem]:hidden`}>{formatMoney(needed)}</td>
+                      <td className={`${amountCell} font-bold ${result < 0 ? "text-tomato" : "text-green"}`}>{signed(result)}</td>
+                    </tr>
+                    {isOpen && (
+                      <tr>
+                        <td colSpan={4} className="pb-4">
+                          <MonthDetails
+                            entry={entry}
+                            special={billsIn(household, month)
+                              .filter(({ item }) => item.schedule.kind !== "monthly")
+                              .map(({ key, item, cents }) => ({ key, name: item.name, cents }))}
+                          />
+                        </td>
+                      </tr>
                     )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {unusual.length > 0 && (
+          <section>
+            <h2 className="text-lg font-bold">Fora do comum</h2>
+            <ul>
+              {unusual.map(({ key, item, due, cents }) => (
+                <li key={key} className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 border-b border-line py-2 last:border-0">
+                  <span className="min-w-0 flex-1 basis-32">
+                    <span className="block font-semibold wrap-anywhere">{item.name}</span>
+                    <span className="block text-[0.95rem] text-soft">{dayAndMonth(due)}</span>
                   </span>
-                  <span className={`amount text-right font-bold wide:order-3 ${tight ? "text-tomato" : ""}`}>{formatMoney(needed)}</span>
-                  <ChevronDown aria-hidden className="text-soft transition-transform duration-150 group-open:rotate-180 wide:order-4" />
-                  <span aria-hidden className="relative col-span-3 h-3 rounded-sm bg-track wide:order-2 wide:col-span-1">
-                    <span className={`block h-full rounded-sm ${tight ? "bg-tomato" : "bg-green"}`} style={{ width: `${(needed / scale) * 100}%` }} />
-                    <span className="absolute -inset-y-1 w-1 -translate-x-full rounded-sm bg-ink ring-2 ring-paper" style={{ left: `${(income / scale) * 100}%` }} />
-                  </span>
-                </summary>
-                <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 pb-5 wide:max-w-md">
-                  <dt className="text-soft">Tinha antes</dt>
-                  <dd className="amount text-right">{formatMoney(opening)}</dd>
-                  <dt className="text-soft">Entra</dt>
-                  <dd className="amount text-right">{formatMoney(income)}</dd>
-                  {overdue > 0 && (
-                    <>
-                      <dt className="text-soft">Contas atrasadas</dt>
-                      <dd className="amount text-right">{formatMoney(-overdue)}</dd>
-                    </>
-                  )}
-                  <dt className="text-soft">Precisa</dt>
-                  <dd className="amount text-right">{formatMoney(-needed)}</dd>
-                  {special.map(({ key, item, cents }) => (
-                    <div key={key} className="col-span-2 flex justify-between gap-4 pl-4 text-[0.95rem]">
-                      <dt className="min-w-0 wrap-anywhere text-soft">Inclui {item.name}</dt>
-                      <dd className="amount">{formatMoney(cents)}</dd>
-                    </div>
-                  ))}
-                  <dt className="font-semibold">Deve sobrar no banco</dt>
-                  <dd className={`amount text-right font-bold ${closing < 0 ? "text-tomato" : ""}`}>{formatMoney(closing)}</dd>
-                </dl>
-              </details>
-            </li>
-          );
-        })}
-      </ol>
+                  <span className="amount font-semibold">{formatMoney(cents)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </Page>
   );
 }

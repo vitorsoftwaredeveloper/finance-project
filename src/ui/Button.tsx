@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 const tones = {
   primary: "bg-green text-on-green",
   quiet: "bg-mint text-green",
+  plain: "text-green",
   danger: "text-tomato",
 };
 

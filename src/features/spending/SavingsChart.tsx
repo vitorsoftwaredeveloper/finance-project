@@ -5,7 +5,7 @@ export function SavingsChart({ history }: { history: { month: Month; saved: Cent
   const largest = Math.max(1, ...history.map(({ saved }) => Math.abs(saved)));
   return (
     <section className="grid gap-3">
-      <h2 className="font-semibold">Economia mês a mês</h2>
+      <h2 className="text-lg font-bold">Economia mês a mês</h2>
       <ol className="grid gap-2">
         {history.map(({ month, saved }) => (
           <li key={month} className="flex flex-wrap items-center gap-x-3">

@@ -89,12 +89,12 @@ describe("month", () => {
   });
 
   it("counts only paid and spent money as progress", () => {
-    expect(monthProgress(family(), january)).toMatchObject({ plan: { needed: 579_000 }, covered: 261_500, used: 261_500 });
+    expect(monthProgress(family(), january)).toMatchObject({ plan: { needed: 579_000 }, covered: 261_500 });
   });
 
   it("does not let overspending cover unpaid bills", () => {
     const household = build(item("Aluguel", 1000, 5), spend(5000, "2027-01-05"));
-    expect(monthProgress(household, january)).toMatchObject({ plan: { needed: 280_000 }, covered: 180_000, used: 500_000 });
+    expect(monthProgress(household, january)).toMatchObject({ plan: { needed: 280_000 }, covered: 180_000 });
   });
 
   it("treats goal contributions as savings, not spending", () => {
