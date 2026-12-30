@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { today } from "../domain/calendar";
+import { clockDay } from "../domain/calendar";
 import type { Change } from "../domain/changes";
 import type { Household } from "../domain/household";
 import { parse, serialize } from "./householdFile";
@@ -30,7 +30,7 @@ function readStorage(): Pick<State, "household" | "problem"> {
 
 function writeStorage(household: Household | null): State["problem"] {
   try {
-    if (household) localStorage.setItem(storageKey, serialize(household, today()));
+    if (household) localStorage.setItem(storageKey, serialize(household, clockDay()));
     else localStorage.removeItem(storageKey);
     return null;
   } catch {

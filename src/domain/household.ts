@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Day, type Month, monthOf } from "./calendar";
+import { type Day, type Month, monthOf, notBeforeFirstDay } from "./calendar";
 import { type Cents, maxCents } from "./money";
 
 z.config({ jitless: true });
@@ -64,7 +64,7 @@ const goal = z.object({
 });
 
 export const householdSchema = z.object({
-  startedOn: day,
+  startedOn: day.transform(notBeforeFirstDay),
   openingCents: cents,
   marginPercent: z.int().min(0).max(100),
   reserveMonths: z.int().min(1).max(24),

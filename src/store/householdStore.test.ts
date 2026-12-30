@@ -56,6 +56,11 @@ it("keeps data after closing and opening the app", async () => {
   expect(renderHook(() => useStore()).result.current.household).toEqual(household);
 });
 
+it("moves a start in 2026 to January 2027", () => {
+  const file = parse(serialize({ ...sample(), startedOn: "2026-12-30" }, "2026-12-30"));
+  expect(file).toMatchObject({ ok: true, savedOn: "2026-12-30", household: { startedOn: "2027-01-01" } });
+});
+
 it("undoes the last change", async () => {
   const { change, replaceHousehold, useStore } = await openApp();
   const { renderHook, act } = await import("@testing-library/react");

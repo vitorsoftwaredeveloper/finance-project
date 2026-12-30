@@ -13,7 +13,13 @@ const toDate = (day: Day) => new Date(`${day}T12:00:00`);
 const toDay = (date: Date): Day =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-export const today = (): Day => toDay(new Date());
+const firstDay: Day = "2027-01-01";
+
+export const notBeforeFirstDay = (day: Day): Day => (day < firstDay ? firstDay : day);
+
+export const clockDay = (): Day => toDay(new Date());
+
+export const today = (): Day => notBeforeFirstDay(clockDay());
 
 export const monthOf = (day: Day): Month => day.slice(0, 7);
 

@@ -23,6 +23,7 @@ Responder três perguntas em poucos segundos, para qualquer idade:
 
 Valores guardados em centavos inteiros.
 
+- **Início:** nada conta antes de janeiro de 2027. Quem começa antes já abre em janeiro.
 - **Semanas do mês:** quatro blocos, como na planilha: dias 1 a 8, 9 a 15, 16 a 22 e 23 ao fim.
 - **Custo de vida mensal:** (sonhos + fixas + semanada × 4 + sazonais do ano ÷ 12) + margem. A margem começa em 20% e pode mudar.
 - **Reserva de segurança:** 3 × custo de vida. O número de meses pode mudar.

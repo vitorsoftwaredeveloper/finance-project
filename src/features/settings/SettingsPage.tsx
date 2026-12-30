@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { monthOf, shortDate, today } from "../../domain/calendar";
+import { clockDay, monthOf, shortDate, today } from "../../domain/calendar";
 import { type Change, setPreferences, setWeekly } from "../../domain/changes";
 import { amountIn } from "../../domain/household";
 import type { Cents } from "../../domain/money";
@@ -28,7 +28,7 @@ export function SettingsPage() {
   const [erasing, setErasing] = useState(false);
 
   async function backup() {
-    const savedOn = today();
+    const savedOn = clockDay();
     const copy: Change = setPreferences({ lastBackupOn: savedOn });
     if (await saveBackup(copy(household), savedOn)) change(copy);
   }
