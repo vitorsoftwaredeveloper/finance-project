@@ -1,21 +1,13 @@
 import { ChevronDown } from "lucide-react";
 import { Fragment, useState } from "react";
-import { type Month, dayAndMonthFrom, monthName, monthNameFrom, monthOf, monthTitle, sameYear, shortMonthName } from "../../domain/calendar";
+import { type Month, dayAndMonthFrom, monthName, monthOf, monthTitle, sameYear, shortMonthName } from "../../domain/calendar";
 import { type Cents, formatMoney } from "../../domain/money";
 import { chargedBillsIn } from "../../domain/occurrences";
 import { type YearMonth, yearAhead } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { Page } from "../../ui/Page";
-
-const namedMonths = 2;
-
-function headline(year: YearMonth[], currentMonth: Month) {
-  const tight = year.filter(({ outlook }) => outlook === "tight").map(({ month }) => monthNameFrom(currentMonth, month));
-  if (tight.length === 0) return "Nenhum mês aperta";
-  if (tight.length > namedMonths) return `${tight.length} meses apertam`;
-  return `${tight.join(" e ")} ${tight.length === 1 ? "aperta" : "apertam"}`;
-}
+import { headline, inTheRed } from "./wording";
 
 const signed = (cents: Cents) => `${cents > 0 ? "+" : ""}${formatMoney(cents)}`;
 
@@ -59,6 +51,8 @@ export function YearPage() {
   const [open, setOpen] = useState<Month | null>(null);
   const year = yearAhead(household, currentMonth);
   const hasIncome = year.some(({ income }) => income > 0);
+  const tight = headline(year, currentMonth);
+  const red = inTheRed(year, currentMonth);
   const unusual = year
     .flatMap(({ month }) => chargedBillsIn(household, month))
     .filter(({ item }) => item.schedule.kind === "yearly" || item.schedule.kind === "once");
@@ -72,8 +66,9 @@ export function YearPage() {
       <div className="two-columns">
         <div className="@container grid grid-cols-[minmax(0,1fr)] gap-5">
           <h2 className="text-3xl font-bold text-balance wrap-anywhere first-letter:uppercase">
-            {hasIncome ? headline(year, currentMonth) : "Adicione uma entrada em Contas"}
+            {hasIncome ? (tight ?? red ?? "Nenhum mês aperta") : "Adicione uma entrada em Contas"}
           </h2>
+          {hasIncome && tight && red && <p className="font-semibold text-tomato">{red}</p>}
           <table className="w-full text-[0.95rem]">
             <thead>
               <tr className="text-right text-soft [&>th]:py-2 [&>th]:pl-2 [&>th]:font-semibold">

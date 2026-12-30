@@ -249,3 +249,19 @@ it.each(["/", "/gastos"])("calls the money for the weeks free balance on %s", as
   expect((await screen.findAllByText("Saldo livre")).length).toBeGreaterThan(0);
   expect(screen.queryByText("Dia a dia")).toBeNull();
 });
+
+it("warns about a bank in the red even when no month is tight", async () => {
+  const owing = { ...newHousehold("2027-01-01", 0), openingCents: -25_000 };
+  const income = { name: "Salário", direction: "in", category: "outros", dueDay: 1, cents: 10_000 } as const;
+  replaceHousehold(addItem({ ...income, repetition: { kind: "monthly" }, month: "2027-01", currentMonth: "2027-01" })(owing));
+  open("/ano");
+  expect(await screen.findByRole("heading", { name: "Banco no vermelho até fevereiro" })).toBeTruthy();
+  expect(screen.queryByText("Nenhum mês aperta")).toBeNull();
+});
+
+it("shows both warnings when a month is tight and the bank is in the red", async () => {
+  replaceHousehold({ ...bill("Escola", "out", 400_000)(sample()), openingCents: -90_000_000 });
+  open("/ano");
+  expect(await screen.findByRole("heading", { name: /aperta/ })).toBeTruthy();
+  expect(screen.getByText("Banco no vermelho o ano todo")).toBeTruthy();
+});
