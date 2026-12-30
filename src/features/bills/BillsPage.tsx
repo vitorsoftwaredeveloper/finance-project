@@ -105,6 +105,7 @@ export function BillsPage() {
         </div>
         <YearlyBills
           bills={yearlyBillsFrom(household, currentMonth)}
+          currentMonth={currentMonth}
           onOpen={setEditing}
           onAdd={() => setAdding({ direction: "out", repeats: "yearly" })}
         />

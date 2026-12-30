@@ -76,6 +76,14 @@ export const shortDate = format({ day: "2-digit", month: "2-digit", year: "numer
 export const monthName = (month: Month) => longMonth(`${month}-01`);
 export const dayAndMonth = (day: Day) =>
   `${dayNumber(day) === 1 ? "1º" : dayNumber(day)} de ${monthName(monthOf(day))}`;
+const yearIfOther = (month: Month, currentMonth: Month) => {
+  const { year } = monthParts(month);
+  return year === monthParts(currentMonth).year ? "" : ` de ${year}`;
+};
+export const monthNameFrom = (currentMonth: Month, month: Month) =>
+  `${monthName(month)}${yearIfOther(month, currentMonth)}`;
+export const dayAndMonthFrom = (currentMonth: Month, day: Day) =>
+  `${dayAndMonth(day)}${yearIfOther(monthOf(day), currentMonth)}`;
 export const shortMonthName = (month: Month) => shortMonth(`${month}-01`).replace(".", "");
 export const monthTitle = (month: Month) => {
   const name = monthName(month);

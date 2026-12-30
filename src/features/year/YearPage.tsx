@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { Fragment, useState } from "react";
-import { type Month, dayAndMonth, monthName, monthOf, monthTitle, shortMonthName } from "../../domain/calendar";
+import { type Month, dayAndMonthFrom, monthName, monthNameFrom, monthOf, monthTitle, shortMonthName } from "../../domain/calendar";
 import { type Cents, formatMoney } from "../../domain/money";
 import { billsIn, isSkipped } from "../../domain/occurrences";
 import { type YearMonth, yearAhead } from "../../domain/summary";
@@ -10,8 +10,8 @@ import { Page } from "../../ui/Page";
 
 const namedMonths = 2;
 
-function headline(year: YearMonth[]) {
-  const tight = year.filter(({ outlook }) => outlook === "tight").map(({ month }) => monthName(month));
+function headline(year: YearMonth[], currentMonth: Month) {
+  const tight = year.filter(({ outlook }) => outlook === "tight").map(({ month }) => monthNameFrom(currentMonth, month));
   if (tight.length === 0) return "Nenhum mês aperta";
   if (tight.length > namedMonths) return `${tight.length} meses apertam`;
   return `${tight.join(" e ")} ${tight.length === 1 ? "aperta" : "apertam"}`;
@@ -74,7 +74,7 @@ export function YearPage() {
       <div className="two-columns">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <h2 className="text-3xl font-bold text-balance wrap-anywhere first-letter:uppercase">
-            {hasIncome ? headline(year) : "Adicione uma entrada em Contas"}
+            {hasIncome ? headline(year, currentMonth) : "Adicione uma entrada em Contas"}
           </h2>
           <table className="w-full text-[0.95rem]">
             <thead>
@@ -140,7 +140,7 @@ export function YearPage() {
                 <li key={key} className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 border-b border-line py-2 last:border-0">
                   <span className="min-w-0 flex-1 basis-32">
                     <span className="block font-semibold wrap-anywhere">{item.name}</span>
-                    <span className="block text-[0.95rem] text-soft">{dayAndMonth(due)}</span>
+                    <span className="block text-[0.95rem] text-soft">{dayAndMonthFrom(currentMonth, due)}</span>
                   </span>
                   <span className="amount font-semibold">{formatMoney(cents)}</span>
                 </li>

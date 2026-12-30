@@ -1,15 +1,16 @@
-import { dayAndMonth } from "../../domain/calendar";
+import { type Month, dayAndMonthFrom } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
 import type { Occurrence } from "../../domain/occurrences";
 import { ButtonRow } from "../../ui/Row";
 
 type YearlyBillsProps = {
   bills: Occurrence[];
+  currentMonth: Month;
   onOpen: (occurrence: Occurrence) => void;
   onAdd: () => void;
 };
 
-export function YearlyBills({ bills, onOpen, onAdd }: YearlyBillsProps) {
+export function YearlyBills({ bills, currentMonth, onOpen, onAdd }: YearlyBillsProps) {
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
@@ -29,7 +30,7 @@ export function YearlyBills({ bills, onOpen, onAdd }: YearlyBillsProps) {
           <ButtonRow
             key={occurrence.key}
             title={occurrence.item.name}
-            detail={dayAndMonth(occurrence.due)}
+            detail={dayAndMonthFrom(currentMonth, occurrence.due)}
             value={formatMoney(occurrence.cents)}
             onClick={() => onOpen(occurrence)}
           />

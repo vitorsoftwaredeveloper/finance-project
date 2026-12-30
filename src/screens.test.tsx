@@ -177,3 +177,11 @@ it("ignores installment numbers typed before going back to a monthly bill", asyn
   fill("Valor", "2000");
   expect(dialog().getByRole("radio", { name: "Só em janeiro" })).toBeTruthy();
 });
+
+it("tells apart the same month of two years", async () => {
+  const insurance = addItem({ name: "IPVA", direction: "out", category: "transporte", dueDay: 10, schedule: { kind: "yearly", monthNumber: 1 }, startMonth: "2027-01", cents: 900_000 });
+  replaceHousehold(insurance(sample()));
+  open("/ano");
+  expect(await screen.findByRole("heading", { name: "janeiro e janeiro de 2028 apertam" })).toBeTruthy();
+  expect(screen.getByText("10 de janeiro de 2028")).toBeTruthy();
+});
