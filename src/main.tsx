@@ -5,6 +5,7 @@ import { BillsPage } from "./features/bills/BillsPage";
 import { GoalsPage } from "./features/goals/GoalsPage";
 import { HomePage } from "./features/home/HomePage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { ErrorPage } from "./features/shell/ErrorPage";
 import { Shell } from "./features/shell/Shell";
 import { SpendingPage } from "./features/spending/SpendingPage";
 import { StartPage } from "./features/start/StartPage";
@@ -13,9 +14,10 @@ import "./store/theme";
 import "./styles.css";
 
 const router = createBrowserRouter([
-  { path: "/comecar", element: <StartPage /> },
+  { path: "/comecar", element: <StartPage />, errorElement: <ErrorPage /> },
   {
     element: <Shell />,
+    errorElement: <ErrorPage />,
     children: [
       { path: "/", element: <HomePage /> },
       { path: "/contas", element: <BillsPage /> },
