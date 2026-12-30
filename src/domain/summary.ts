@@ -21,7 +21,7 @@ const expensesIn = (household: Household, month: Month) =>
 export const dailyAllowance = (household: Household, month: Month) =>
   amountIn(household.weekly, month) * weeksPerMonth;
 
-export function costOfLiving(household: Household, month: Month) {
+export function costOfLiving(household: Household, month: Month, currentMonth: Month) {
   const activeBills = household.items.filter((item) => item.direction === "out" && isActiveIn(item, month));
   const plannedFor = (kind: "monthly" | "yearly") =>
     activeBills
@@ -29,7 +29,7 @@ export function costOfLiving(household: Household, month: Month) {
       .reduce((total, { amounts }) => total + amountIn(amounts, month), 0);
   const goals = openGoals(household)
     .filter((goal) => !isInvestment(goal))
-    .reduce((total, { monthly }) => total + amountIn(monthly, month), 0);
+    .reduce((total, goal) => total + plannedForGoal(household, goal, month, currentMonth), 0);
   const subtotal =
     goals +
     plannedFor("monthly") +
@@ -38,15 +38,15 @@ export function costOfLiving(household: Household, month: Month) {
   return Math.round(subtotal * (1 + household.marginPercent / 100));
 }
 
-export const reserveTarget = (household: Household, month: Month) =>
-  costOfLiving(household, month) * household.reserveMonths;
+export const reserveTarget = (household: Household, month: Month, currentMonth: Month) =>
+  costOfLiving(household, month, currentMonth) * household.reserveMonths;
 
-export function goalTarget(household: Household, { target }: Goal, month: Month): Cents | null {
+export function goalTarget(household: Household, { target }: Goal, month: Month, currentMonth: Month): Cents | null {
   switch (target.kind) {
     case "amount":
       return target.cents;
     case "reserve":
-      return reserveTarget(household, month);
+      return reserveTarget(household, month, currentMonth);
     case "open":
       return target.cents ?? null;
   }
@@ -55,7 +55,7 @@ export function goalTarget(household: Household, { target }: Goal, month: Month)
 function plannedForGoal(household: Household, goal: Goal, month: Month, currentMonth: Month) {
   const plannedWith = (progress: Cents, each: Month) => {
     const monthly = amountIn(goal.monthly, each);
-    const target = goalTarget(household, goal, each);
+    const target = goalTarget(household, goal, each, currentMonth);
     return target === null ? monthly : Math.min(monthly, Math.max(0, target - progress));
   };
   if (month <= currentMonth) return plannedWith(goalProgressBefore(goal, month), month);

@@ -116,7 +116,7 @@ describe("month", () => {
   it("stays at zero when nothing is recorded", () => {
     const household = newHousehold("2027-01-02", 0);
     expect(monthPlan(household, january, january)).toMatchObject({ income: 0, needed: 0, margin: 0 });
-    expect(costOfLiving(household, january)).toBe(0);
+    expect(costOfLiving(household, january, january)).toBe(0);
     expect(spendingByCategory(household, january)).toEqual([]);
     expect(yearAhead(household, january).every(({ closing }) => closing === 0)).toBe(true);
   });
@@ -204,14 +204,42 @@ describe("recurring items", () => {
 
 describe("cost of living", () => {
   it("spreads yearly bills over twelve months and adds the margin", () => {
-    expect(costOfLiving(family(), january)).toBe(642_900);
+    expect(costOfLiving(family(), january, january)).toBe(642_900);
   });
 
   it("sets the reserve to three times the cost of living", () => {
     const household = family();
     const reserve = household.goals[0];
     if (!reserve) throw new Error("reserve missing");
-    expect(goalTarget(household, reserve, january)).toBe(1_928_700);
+    expect(goalTarget(household, reserve, january, january)).toBe(1_928_700);
+  });
+});
+
+describe("a completed dream", () => {
+  const saved = (reais: number) => build(trip, contribute("viagem", "2027-01-10", reais * 100));
+  const reserveIn = (household: Household, month: string, currentMonth = month) => {
+    const [reserve] = household.goals;
+    return reserve && goalTarget(household, reserve, month, currentMonth);
+  };
+
+  it("leaves the cost of living and the reserve in the next month", () => {
+    expect(costOfLiving(saved(3000), "2027-02", "2027-02")).toBe(216_000);
+    expect(reserveIn(saved(3000), "2027-02")).toBe(648_000);
+  });
+
+  it("still counts while it is being saved for, even after part of it was used", () => {
+    const household = withdraw("viagem", "2027-01-20", 50_000)(saved(1000));
+    expect(costOfLiving(household, "2027-02", "2027-02")).toBe(276_000);
+  });
+
+  it("stays out after it is used", () => {
+    const household = withdraw("viagem", "2027-01-20", 300_000)(saved(3000));
+    expect(costOfLiving(household, "2027-02", "2027-02")).toBe(216_000);
+  });
+
+  it("leaves the reserve of the coming months once the plan completes it", () => {
+    const household = build(trip);
+    expect([january, "2027-06", "2027-07"].map((month) => reserveIn(household, month, january))).toEqual([828_000, 828_000, 648_000]);
   });
 });
 
@@ -370,14 +398,14 @@ describe("investments", () => {
   it("stop weighing on the month once the optional target is reached", () => {
     const withTarget: Goal = { ...treasury, target: { kind: "open", cents: 120_000 } };
     const household = saveGoalStartedWith(withTarget, 90_000)(build());
-    expect(goalTarget(household, withTarget, january)).toBe(120_000);
+    expect(goalTarget(household, withTarget, january, january)).toBe(120_000);
     expect(monthPlan(household, january, january).goals).toBe(30_000);
     expect(monthPlan(saveGoalStartedWith(withTarget, 120_000)(build()), january, january).goals).toBe(0);
   });
 
   it("do not change the safety reserve", () => {
     const before = build();
-    expect(costOfLiving(saveGoal(treasury)(before), january)).toBe(costOfLiving(before, january));
+    expect(costOfLiving(saveGoal(treasury)(before), january, january)).toBe(costOfLiving(before, january, january));
   });
 
   it("keep the reserve target still when saving more for it each month", () => {
@@ -386,7 +414,7 @@ describe("investments", () => {
     if (!reserve) throw new Error("reserve missing");
     const faster = { ...reserve, monthly: [{ from: january, cents: 170_000 }] };
     const household = saveGoal(faster)(before);
-    expect(goalTarget(household, faster, january)).toBe(goalTarget(before, reserve, january));
+    expect(goalTarget(household, faster, january, january)).toBe(goalTarget(before, reserve, january, january));
     expect(monthPlan(household, january, january).goals).toBe(170_000);
   });
 

@@ -81,7 +81,7 @@ export function GoalsPage() {
           <GoalRow
             key={goal.id}
             goal={goal}
-            target={goalTarget(household, goal, month)}
+            target={goalTarget(household, goal, month, month)}
             onEdit={() => setEditing({ goal, kind: kindOf(goal) })}
             onContribute={() => setContributingTo(goal)}
             onWithdraw={() => setWithdrawingFrom(goal)}

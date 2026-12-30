@@ -135,7 +135,7 @@ export function StartPage() {
   const step = steps[position];
   const built = buildHousehold(answers, today());
   const month = monthOf(today());
-  const cost = costOfLiving(built, month);
+  const cost = costOfLiving(built, month, month);
 
   return (
     <PlainPage title="Começar">
@@ -177,7 +177,7 @@ export function StartPage() {
                 <p className="text-soft">Já com {built.marginPercent}% de folga</p>
               </div>
               <p>
-                Reserva de segurança: <strong className="amount">{formatMoney(reserveTarget(built, month))}</strong>
+                Reserva de segurança: <strong className="amount">{formatMoney(reserveTarget(built, month, month))}</strong>
               </p>
             </>
           )}

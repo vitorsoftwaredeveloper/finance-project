@@ -72,7 +72,7 @@ export function SettingsPage() {
             />
             <Stepper
               label="Tamanho da reserva"
-              detail={`${formatMoney(reserveTarget(household, month))} para juntar`}
+              detail={`${formatMoney(reserveTarget(household, month, month))} para juntar`}
               value={household.reserveMonths}
               step={1}
               min={1}
