@@ -196,3 +196,18 @@ it("opens each screen from the top", async () => {
   await screen.findByRole("heading", { name: "Ano" });
   expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
 });
+
+it("keeps a skipped month skipped when the bill is edited", async () => {
+  replaceHousehold(sample());
+  open("/contas");
+  fireEvent.click(await screen.findByRole("button", { name: /^Aluguel/ }));
+  fireEvent.click(dialog().getByRole("button", { name: "Não teve em janeiro" }));
+  press("Pagas");
+  fireEvent.click(await screen.findByRole("button", { name: /^Aluguel/ }));
+  fill("Nome", "Casa");
+  fill("Valor", "2000");
+  fireEvent.click(dialog().getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByText("Não teve em janeiro")).toBeTruthy();
+  expect(Object.values(stored().records)).toEqual([{ cents: 0, settledOn: "2027-01-10" }]);
+  expect(stored().items.find(({ name }) => name === "Casa")?.amounts).toEqual([{ from: "2027-01", cents: 200_000 }]);
+});

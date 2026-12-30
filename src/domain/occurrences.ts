@@ -38,6 +38,9 @@ function occurrenceOf(item: PlannedItem, month: Month, records: Records): Occurr
   };
 }
 
+export const expectedCents = (occurrence: Occurrence) =>
+  isSkipped(occurrence) ? amountIn(occurrence.item.amounts, occurrence.month) : occurrence.cents;
+
 export const recordedOccurrences = (item: PlannedItem, records: Records) =>
   Object.keys(records)
     .map((key) => ({ key, month: key.slice(0, key.indexOf("/")) }))

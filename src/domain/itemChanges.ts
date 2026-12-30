@@ -11,7 +11,7 @@ import {
   without,
 } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, isPending, isSettled, isSkipped, occurrenceKey, recordedOccurrences } from "./occurrences";
+import { type Occurrence, isPending, isSettled, isSkipped, expectedCents, occurrenceKey, recordedOccurrences } from "./occurrences";
 import { type Repetition, happensIn, planNew, planSince, repeats } from "./schedule";
 
 type ItemDetails = { name: string; category: CategoryId; dueDay: number; cents: Cents };
@@ -65,11 +65,13 @@ const keepAllAsSingles = (occurrences: Occurrence[], household: Household) =>
 export type OccurrenceEdit = ItemDetails & { scope: "thisMonth" | "fromNowOn" };
 
 export const editOccurrence =
-  ({ item, key, month, cents: before, settledOn }: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>
+  (occurrence: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>
   (household) => {
+    const { item, key, month, settledOn } = occurrence;
+    const skipped = isSkipped(occurrence);
     const edited = { ...item, ...details };
-    if (cents === before) return { ...household, items: upsert(household.items, edited) };
-    if (scope === "thisMonth") {
+    if (cents === expectedCents(occurrence)) return { ...household, items: upsert(household.items, edited) };
+    if (scope === "thisMonth" && !skipped) {
       return {
         ...household,
         items: upsert(household.items, edited),
@@ -80,7 +82,7 @@ export const editOccurrence =
     return {
       ...household,
       items: upsert(household.items, { ...edited, amounts: withAmountFrom(item.amounts, month, cents) }),
-      records: settledOn ? { ...records, [key]: { cents, settledOn } } : records,
+      records: settledOn ? { ...records, [key]: { cents: skipped ? 0 : cents, settledOn } } : records,
     };
   };
 
@@ -93,10 +95,10 @@ export const rescheduleItem =
     const target = { ...item, ...details, ...planSince(repetition, month, item.startMonth), endMonth: null };
     const happens = (each: { month: Month }) => happensIn(target, each.month);
     const keepsAmounts =
-      cents === occurrence.cents && item.schedule.kind === repetition.kind && happens(occurrence);
+      cents === expectedCents(occurrence) && item.schedule.kind === repetition.kind && happens(occurrence);
     const paid = settledOccurrences(household, item).map((each) => ({
       ...each,
-      cents: each.month === month ? cents : each.cents,
+      cents: each.month === month && !isSkipped(each) ? cents : each.cents,
       item: target,
     }));
     const rescheduled = keepsAmounts

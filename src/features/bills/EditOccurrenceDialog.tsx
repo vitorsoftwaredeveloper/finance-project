@@ -2,7 +2,7 @@ import { useState } from "react";
 import { monthName, monthOf, today } from "../../domain/calendar";
 import { type OccurrenceEdit, editOccurrence, removeFrom, rescheduleItem, skip } from "../../domain/itemChanges";
 import type { Cents } from "../../domain/money";
-import { type Occurrence, isPending, isSettled } from "../../domain/occurrences";
+import { type Occurrence, expectedCents, isPending, isSettled, isSkipped } from "../../domain/occurrences";
 import { canPause, repeats } from "../../domain/schedule";
 import { change } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
@@ -19,14 +19,15 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   const { item, month } = occurrence;
   const currentMonth = monthOf(today());
   const [name, setName] = useState(item.name);
-  const [cents, setCents] = useState<Cents | null>(occurrence.cents);
+  const [cents, setCents] = useState<Cents | null>(expectedCents(occurrence));
   const [dueDay, setDueDay] = useState(String(item.dueDay));
   const [category, setCategory] = useState(item.category);
   const [scope, setScope] = useState<OccurrenceEdit["scope"]>("thisMonth");
   const [initialRepetition] = useState(() => repetitionOf(item, month));
   const [repetition, setRepetition] = useState(initialRepetition);
   const rescheduled = !sameRepetition(repetition, initialRepetition);
-  const asksScope = !rescheduled && repeats(item) && cents !== occurrence.cents;
+  const asksScope = !rescheduled && repeats(item) && cents !== expectedCents(occurrence);
+  const skipped = isSkipped(occurrence);
 
   const keepsPayment = isSettled(occurrence) && repeats(item);
 
@@ -71,7 +72,8 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
           <MoneyField label="Valor" cents={cents} onChange={setCents} required />
           <DayField label="Dia" value={dueDay} onChange={setDueDay} />
         </div>
-        {asksScope && (
+        {asksScope && skipped && <p className="text-soft">{skippedText(item.direction, month, currentMonth)}. O novo valor vale daqui para frente.</p>}
+        {asksScope && !skipped && (
           <Choice
             label="O novo valor vale"
             value={scope}

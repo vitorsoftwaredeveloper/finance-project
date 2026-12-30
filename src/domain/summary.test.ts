@@ -426,6 +426,20 @@ describe("a month without the bill or income", () => {
     expect(yearlyBillsFrom(household, january).map(({ month }) => month)).toEqual(["2028-01"]);
   });
 
+  it("stays out of the balance when the repetition changes", () => {
+    const household = skipped(start(), "Luz");
+    const longer = rescheduleItem(named(household, january, "Luz"), {
+      name: "Luz",
+      category: "casa",
+      dueDay: 15,
+      cents: 18_000,
+      repetition: { kind: "yearly", monthNumber: 1 },
+      currentMonth: january,
+    })(household);
+    expect(monthResult(longer, january).paidBills).toBe(0);
+    expect(named(longer, "2028-01", "Luz").cents).toBe(18_000);
+  });
+
   it("goes back to the usual amount when unmarked", () => {
     const household = skipped(start(), "Luz");
     const restored = settle(named(household, january, "Luz"), null)(household);
