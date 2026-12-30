@@ -85,7 +85,7 @@ export type Goal = z.infer<typeof goal>;
 export type CategoryId = (typeof categoryIds)[number];
 export type AmountHistory = z.infer<typeof amountHistory>;
 
-export const isInvestment = ({ target }: Goal) => target.kind === "open";
+export const isInvestment = ({ target }: Goal) => target.kind !== "amount";
 
 export const newId = () => crypto.randomUUID();
 

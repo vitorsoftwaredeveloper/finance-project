@@ -26,7 +26,7 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
   const [monthly, setMonthly] = useState<Cents | null>(goal ? amountIn(goal.monthly, month) : null);
   const [contributions, setContributions] = useState(goal?.contributions ?? []);
   const [startedWith, setStartedWith] = useState<Cents | null>(null);
-  const isNew = !goal?.contributions.length;
+  const isEmpty = contributions.length === 0;
   const reserve = target?.kind === "reserve";
   const text = wording[kind];
 
@@ -39,7 +39,7 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
       monthly: withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0),
       contributions,
     };
-    change(startedWith ? saveGoalStartedWith(edited, startedWith) : saveGoal(edited), `${edited.name}: salvo`);
+    change(isEmpty && startedWith ? saveGoalStartedWith(edited, startedWith) : saveGoal(edited), `${edited.name}: salvo`);
     onClose();
   }
 
@@ -63,7 +63,7 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
         }
       >
         <InputField label="Nome" value={name} onChange={setName} placeholder={text.placeholder} required pattern=".*\S.*" maxLength={80} />
-        {kind === "dream" && !reserve && (
+        {kind === "dream" && (
           <MoneyField
             label="Quanto custa"
             cents={target?.kind === "amount" ? target.cents : null}
@@ -72,7 +72,7 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
           />
         )}
         <MoneyField label={text.monthly} cents={monthly} onChange={setMonthly} />
-        {isNew && <MoneyField label="Já tenho" cents={startedWith} onChange={setStartedWith} />}
+        {isEmpty && <MoneyField label="Já tenho" cents={startedWith} onChange={setStartedWith} />}
         {contributions.length > 0 && (
           <section>
             <h3 className="font-semibold">{text.list}</h3>

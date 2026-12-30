@@ -70,9 +70,15 @@ export function GoalsPage() {
     );
 
   return (
-    <Page title="Sonhos e investimentos">
+    <Page title="Investimentos">
       <div className="two-columns">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
+          <section className="grid gap-3">
+            {list(household.goals.filter(isInvestment))}
+            <Button tone="quiet" onClick={() => setEditing({ goal: null, kind: "investment" })}>
+              <Plus aria-hidden /> Novo investimento
+            </Button>
+          </section>
           <section className="grid gap-3">
             <h2 className="text-lg font-bold">Sonhos</h2>
             {list(household.goals.filter((goal) => !isInvestment(goal)))}
@@ -80,21 +86,14 @@ export function GoalsPage() {
               <Plus aria-hidden /> Novo sonho
             </Button>
           </section>
-          <section className="grid gap-3">
-            <h2 className="text-lg font-bold">Investimentos</h2>
-            {list(household.goals.filter(isInvestment))}
-            <Button tone="quiet" onClick={() => setEditing({ goal: null, kind: "investment" })}>
-              <Plus aria-hidden /> Novo investimento
-            </Button>
-          </section>
         </div>
         {(plan.goals > 0 || contributed > 0) && (
           <Card>
             <h2 className="text-lg font-bold">Este mês</h2>
             <BigAmount cents={contributed} size={2.75} />
-            {plan.goals > 0 && <Ribbon label="Guardado este mês" value={contributed} total={plan.goals} />}
+            {plan.goals > 0 && <Ribbon label="Investido este mês" value={contributed} total={plan.goals} />}
             <p className="text-soft">
-              guardados{plan.goals > 0 && <> de <span className="amount">{formatMoney(plan.goals)}</span></>}
+              investidos{plan.goals > 0 && <> de <span className="amount">{formatMoney(plan.goals)}</span></>}
             </p>
           </Card>
         )}

@@ -1,4 +1,4 @@
-import { CalendarRange, ChartNoAxesColumn, House, ListChecks, type LucideIcon, Plus, Settings, Target } from "lucide-react";
+import { CalendarRange, ChartNoAxesColumn, House, ListChecks, type LucideIcon, Plus, Settings, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Navigate, Outlet, useOutletContext } from "react-router";
 import type { Expense } from "../../domain/household";
@@ -18,7 +18,7 @@ const afterExpense: Destination[] = [
   { to: "/ano", label: "Ano", Icon: CalendarRange },
 ];
 const secondary: Destination[] = [
-  { to: "/sonhos", label: "Sonhos e investimentos", Icon: Target },
+  { to: "/investimentos", label: "Investimentos", Icon: TrendingUp },
   { to: "/ajustes", label: "Ajustes", Icon: Settings },
 ];
 
@@ -35,9 +35,9 @@ const TabLink = ({ to, label, Icon }: Destination) => (
 const SideLink = ({ to, label, Icon }: Destination) => (
   <NavLink
     to={to}
-    className="pressable flex min-h-12 items-center gap-3 rounded-xl px-4 py-2 leading-tight text-soft hover:bg-mint aria-[current=page]:bg-mint aria-[current=page]:font-bold aria-[current=page]:text-green"
+    className="pressable flex min-h-12 items-center gap-3 rounded-xl px-4 text-soft hover:bg-mint aria-[current=page]:bg-mint aria-[current=page]:font-bold aria-[current=page]:text-green"
   >
-    <Icon aria-hidden className="shrink-0" /> {label}
+    <Icon aria-hidden /> {label}
   </NavLink>
 );
 

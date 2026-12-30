@@ -41,7 +41,7 @@ export function HomePage() {
   const parts = [
     { label: "Contas", cents: plan.bills },
     { label: "Dia a dia", cents: plan.daily },
-    { label: "Sonhos e investimentos", cents: plan.goals },
+    { label: "Investimentos", cents: plan.goals },
   ].filter(({ cents }) => cents > 0);
   const unpaid = unpaidBillsIn(household, month);
   const fromBefore = unpaidBillsBefore(household, month);
@@ -118,7 +118,7 @@ export function HomePage() {
                 ))}
               </dl>
             </ExpandableRow>
-            <LinkRow to="/sonhos" title="Sonhos e investimentos" detail={`${formatMoney(contributed)} guardados este mês`} value={formatMoney(saved)} />
+            <LinkRow to="/investimentos" title="Investimentos" detail={`${formatMoney(contributed)} investidos este mês`} value={formatMoney(saved)} />
           </ul>
         </div>
 
