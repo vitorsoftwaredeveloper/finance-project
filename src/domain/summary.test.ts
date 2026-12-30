@@ -365,6 +365,16 @@ describe("investments", () => {
     expect(costOfLiving(saveGoal(treasury)(before), january)).toBe(costOfLiving(before, january));
   });
 
+  it("keep the reserve target still when saving more for it each month", () => {
+    const before = build();
+    const [reserve] = before.goals;
+    if (!reserve) throw new Error("reserve missing");
+    const faster = { ...reserve, monthly: [{ from: january, cents: 170_000 }] };
+    const household = saveGoal(faster)(before);
+    expect(goalTarget(household, faster, january)).toBe(goalTarget(before, reserve, january));
+    expect(monthPlan(household, january).goals).toBe(170_000);
+  });
+
   it("keep what was already invested out of the month", () => {
     const household = saveGoalStartedWith(treasury, 9_000_000)(build());
     expect(household.goals.at(-1)?.contributions).toMatchObject([{ date: "2026-12-31", cents: 9_000_000 }]);

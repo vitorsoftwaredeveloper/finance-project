@@ -8,7 +8,7 @@ import {
   weekOf,
   weeksPerMonth,
 } from "./calendar";
-import { type CategoryId, type Expense, type Goal, type Household, amountIn } from "./household";
+import { type CategoryId, type Expense, type Goal, type Household, amountIn, isInvestment } from "./household";
 import type { Cents } from "./money";
 import { type Occurrence, billsIn, incomesIn, unpaidBillsBefore } from "./occurrences";
 
@@ -30,7 +30,7 @@ export function costOfLiving(household: Household, month: Month) {
       .filter(({ schedule }) => schedule.kind === kind)
       .reduce((total, { amounts }) => total + amountIn(amounts, month), 0);
   const goals = household.goals
-    .filter(({ target }) => target.kind !== "open")
+    .filter((goal) => !isInvestment(goal))
     .reduce((total, { monthly }) => total + amountIn(monthly, month), 0);
   const subtotal =
     goals +
