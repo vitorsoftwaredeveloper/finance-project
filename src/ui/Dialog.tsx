@@ -58,6 +58,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         edited.current = true;
       }}
       onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest("form button")) edited.current = true;
         if (event.target === event.currentTarget && !edited.current) onClose();
       }}
       className="sheet flex-col overflow-hidden rounded-t-2xl bg-surface text-ink open:flex sm:rounded-2xl"

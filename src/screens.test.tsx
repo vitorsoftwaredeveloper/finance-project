@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { contribute } from "./domain/goals";
 import { addItem } from "./domain/itemChanges";
 import { type Household, newHousehold } from "./domain/household";
 import { routes } from "./routes";
@@ -219,4 +220,16 @@ it("does not count a skipped bill as paid", async () => {
   fireEvent.click(dialog().getByRole("button", { name: "Não teve em janeiro" }));
   press("Pagas");
   expect(await screen.findByText("0 contas pagas")).toBeTruthy();
+});
+
+it("keeps the dialog open on an outside tap after a saved amount is removed", async () => {
+  const household = sample();
+  const [reserve] = household.goals;
+  if (!reserve) throw new Error("reserve missing");
+  replaceHousehold(contribute(reserve.id, "2027-01-05", 5_000)(household));
+  open("/investimentos");
+  fireEvent.click(await screen.findByRole("button", { name: "Editar Reserva de segurança" }));
+  fireEvent.click(dialog().getByRole("button", { name: /^Tirar/ }));
+  fireEvent.click(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeTruthy();
 });
