@@ -70,7 +70,7 @@ export function YearPage() {
   return (
     <Page title="Ano">
       <div className="two-columns">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <div className="@container grid grid-cols-[minmax(0,1fr)] gap-5">
           <h2 className="text-3xl font-bold text-balance wrap-anywhere first-letter:uppercase">
             {hasIncome ? headline(year, currentMonth) : "Adicione uma entrada em Contas"}
           </h2>
@@ -80,7 +80,7 @@ export function YearPage() {
                 <th scope="col" className="pl-0! text-left">
                   Mês
                 </th>
-                <th scope="col" className="hidden sm:table-cell">
+                <th scope="col" className="hidden @min-[32rem]:table-cell">
                   Entra
                 </th>
                 <th scope="col" className="max-[22rem]:hidden">
@@ -103,12 +103,12 @@ export function YearPage() {
                           onClick={() => setOpen(isOpen ? null : month)}
                           className="flex min-h-12 w-full items-center gap-1 text-left first-letter:uppercase"
                         >
-                          <span className="hidden first-letter:uppercase sm:inline-block">{longName(month)}</span>
-                          <span className="inline-block first-letter:uppercase sm:hidden">{shortName(month)}</span>
+                          <span className="hidden first-letter:uppercase @min-[32rem]:inline-block">{longName(month)}</span>
+                          <span className="inline-block first-letter:uppercase @min-[32rem]:hidden">{shortName(month)}</span>
                           <ChevronDown aria-hidden size={18} className={`shrink-0 text-soft transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`} />
                         </button>
                       </th>
-                      <td className={`${amountCell} hidden sm:table-cell`}>{formatMoney(income)}</td>
+                      <td className={`${amountCell} hidden @min-[32rem]:table-cell`}>{formatMoney(income)}</td>
                       <td className={`${amountCell} max-[22rem]:hidden`}>{formatMoney(needed)}</td>
                       <td className={`${amountCell} font-bold ${result < 0 ? "text-tomato" : "text-green"}`}>{signed(result)}</td>
                     </tr>
