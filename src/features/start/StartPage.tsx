@@ -103,8 +103,18 @@ export function StartPage() {
       ),
     },
     {
-      question: "Quanto dá para gastar por semana?",
-      content: <MoneyField size="hero" label="Mercado, transporte, lazer" cents={answers.weekly} onChange={(weekly) => answer({ weekly })} />,
+      question: "Quanto vocês gastam por semana no dia a dia?",
+      content: (
+        <div className="grid gap-4">
+          <MoneyField
+            size="hero"
+            label="Mercado, transporte, lazer. Sem as contas fixas."
+            cents={answers.weekly}
+            onChange={(weekly) => answer({ weekly })}
+          />
+          <p className="text-soft">Não sabe? Divida o gasto do mês por 4.</p>
+        </div>
+      ),
     },
     {
       question: "O que só aparece uma vez por ano?",
