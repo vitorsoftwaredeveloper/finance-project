@@ -3,8 +3,8 @@ import type { Day } from "../domain/calendar";
 import { type Household, householdSchema } from "../domain/household";
 
 const appId = "meu-mes";
-const version = 4;
-const readableVersions = [1, 2, 3, version];
+const version = 5;
+const readableVersions = [1, 2, 3, 4, version];
 
 const envelope = z.object({ app: z.literal(appId), version: z.int(), savedOn: z.iso.date() });
 const currentFile = envelope.extend({ version: z.literal(readableVersions), household: householdSchema });

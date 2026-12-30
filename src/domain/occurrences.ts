@@ -24,7 +24,7 @@ export const isSkipped = ({ cents, settledOn }: Occurrence) => settledOn !== nul
 const occurrenceKey = (item: PlannedItem, month: Month) => `${month}/${item.id}`;
 
 export const installmentIn = (item: PlannedItem, month: Month) =>
-  monthsBetween(item.startMonth, month) + 1;
+  monthsBetween(item.startMonth, month) + ((item.schedule.kind === "installments" && item.schedule.first) || 1);
 
 function happensIn(item: PlannedItem, month: Month) {
   if (month < item.startMonth || (item.endMonth && month > item.endMonth)) return false;

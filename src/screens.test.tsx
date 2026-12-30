@@ -134,3 +134,36 @@ it("offers a copy when a screen fails", async () => {
   expect(await screen.findByRole("heading", { name: "Algo deu errado" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Salvar cópia" })).toBeTruthy();
 });
+
+const chooseInstallments = (current: string, total: string) => {
+  fireEvent.click(dialog().getByRole("radio", { name: "Parcelada" }));
+  fill("Parcela atual", current);
+  fill("Total de parcelas", total);
+};
+
+it("does not charge installments from before the bill was added", async () => {
+  vi.setSystemTime(new Date("2027-05-10T12:00:00"));
+  replaceHousehold(newHousehold("2027-01-01", 0));
+  open("/contas");
+  fireEvent.click(await screen.findByRole("button", { name: "Adicionar conta" }));
+  fill("Nome", "Geladeira");
+  fill("Valor", "250");
+  chooseInstallments("5", "10");
+  fireEvent.click(dialog().getByRole("button", { name: "Adicionar conta" }));
+  expect(await screen.findByText(/parcela 5 de 10/)).toBeTruthy();
+  expect(screen.queryByText(/De meses anteriores/)).toBeNull();
+});
+
+it("keeps earlier installments when only the total changes", async () => {
+  vi.setSystemTime(new Date("2027-03-10T12:00:00"));
+  const fridge = addItem({ name: "Geladeira", direction: "out", category: "casa", dueDay: 5, schedule: { kind: "installments", count: 10 }, startMonth: "2027-01", cents: 25_000 });
+  replaceHousehold(fridge(newHousehold("2027-01-01", 0)));
+  open("/contas");
+  const [current] = await screen.findAllByRole("button", { name: /^Geladeira/ });
+  if (!current) throw new Error("bill missing");
+  fireEvent.click(current);
+  fill("Total de parcelas", "12");
+  fireEvent.click(dialog().getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByText(/parcela 3 de 12/)).toBeTruthy();
+  expect(screen.getByText(/parcela 1 de 12/)).toBeTruthy();
+});

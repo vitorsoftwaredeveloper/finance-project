@@ -110,7 +110,7 @@ it("warns when the browser refuses to save", async () => {
   refuse.mockRestore();
 });
 
-it.each([1, 2, 3])("opens copies saved by version %i", (version) => {
+it.each([1, 2, 3, 4])("opens copies saved by version %i", (version) => {
   const household = sample();
   const text = JSON.stringify({ app: "meu-mes", version, savedOn: "2027-01-01", household });
   expect(parse(text)).toEqual({ ok: true, household, savedOn: "2027-01-01" });

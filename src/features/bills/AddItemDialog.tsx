@@ -9,7 +9,7 @@ import { Dialog, DialogForm } from "../../ui/Dialog";
 import { InputField, MoneyField, SelectField } from "../../ui/fields";
 import { DueDayField } from "./DueDayField";
 import { RepetitionFields } from "./RepetitionFields";
-import { type Repetition, newRepetition, startMonthOf, toSchedule } from "./repetition";
+import { type Repetition, newRepetition, planOf } from "./repetition";
 
 const wording = {
   in: { title: "Nova entrada", placeholder: "Salário", day: "Dia em que entra", submit: "Adicionar entrada" },
@@ -28,8 +28,9 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
   const text = wording[direction];
 
   function submit() {
-    const schedule = toSchedule(repetition);
-    if (cents === null || schedule === null) return;
+    const dated = repetition.kind === "yearly" || repetition.kind === "installments";
+    const plan = planOf(repetition, month, dated && currentMonth < month ? currentMonth : month);
+    if (cents === null || plan === null) return;
     change(
       addItem({
         name: name.trim(),
@@ -37,8 +38,7 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
         category,
         cents,
         dueDay: Number(dueDay),
-        schedule,
-        startMonth: startMonthOf(repetition, month, repetition.kind === "yearly" && currentMonth < month ? currentMonth : month),
+        ...plan,
       }),
       `${name.trim()}: adicionada`,
     );

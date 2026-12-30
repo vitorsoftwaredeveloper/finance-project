@@ -1,4 +1,4 @@
-import { type Month, addMonths, monthNumber } from "../../domain/calendar";
+import { type Month, addMonths, monthNumber, monthsBetween } from "../../domain/calendar";
 import type { PlannedItem, Schedule } from "../../domain/household";
 import { installmentIn } from "../../domain/occurrences";
 
@@ -40,7 +40,12 @@ export function toSchedule({ kind, yearlyMonth, installmentCount }: Repetition):
   }
 }
 
-export function startMonthOf({ kind, installment }: Repetition, month: Month, repeatingSince: Month) {
-  if (kind === "installments") return addMonths(month, 1 - Number(installment));
-  return kind === "once" ? month : repeatingSince;
+export function planOf(repetition: Repetition, month: Month, since: Month): { schedule: Schedule; startMonth: Month } | null {
+  const schedule = toSchedule(repetition);
+  if (schedule?.kind !== "installments") return schedule && { schedule, startMonth: schedule.kind === "once" ? month : since };
+  const current = Number(repetition.installment);
+  const firstOfAll = addMonths(month, 1 - current);
+  const startMonth = firstOfAll > since ? firstOfAll : since;
+  const first = current - monthsBetween(startMonth, month);
+  return { schedule: first > 1 ? { ...schedule, first } : schedule, startMonth };
 }

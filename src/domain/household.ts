@@ -26,7 +26,7 @@ export const categoryIds = [
 const schedule = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("monthly") }),
   z.object({ kind: z.literal("yearly"), monthNumber: z.int().min(1).max(12) }),
-  z.object({ kind: z.literal("installments"), count: z.int().min(1).max(600) }),
+  z.object({ kind: z.literal("installments"), count: z.int().min(1).max(600), first: z.int().min(1).max(600).optional() }),
   z.object({ kind: z.literal("once") }),
 ]);
 
