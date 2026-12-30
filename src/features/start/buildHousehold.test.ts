@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { occurrencesIn } from "../../domain/occurrences";
+import { parse, serialize } from "../../store/householdFile";
 import type { Answers } from "./answers";
 import { buildHousehold } from "./buildHousehold";
 
@@ -32,4 +33,15 @@ it("treats what was due before the first day as already settled", () => {
     ["Salário", "2027-01-05"],
     ["Luz", null],
   ]);
+});
+
+it.each([
+  ["", 1],
+  ["0", 1],
+  ["45", 31],
+  ["1.5", 1],
+])("never saves an impossible day when a step is skipped with day %j", (typed, saved) => {
+  const household = buildHousehold({ ...answers, incomeDay: typed, monthlyBills: [bill("Aluguel", typed)] }, "2027-01-12");
+  expect(household.items.map(({ dueDay }) => dueDay)).toEqual([saved, saved]);
+  expect(parse(serialize(household, "2027-01-12")).ok).toBe(true);
 });
