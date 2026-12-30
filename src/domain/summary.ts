@@ -68,19 +68,31 @@ export function goalTarget(household: Household, { target }: Goal, month: Month)
   }
 }
 
-function plannedForGoal(household: Household, goal: Goal, month: Month) {
-  const monthly = amountIn(goal.monthly, month);
-  const target = goalTarget(household, goal, month);
-  if (target === null) return monthly;
-  return Math.min(monthly, Math.max(0, target - goalProgress(goalBefore(goal, month))));
+function plannedForGoal(household: Household, goal: Goal, month: Month, currentMonth: Month) {
+  const plannedWith = (progress: Cents, each: Month) => {
+    const monthly = amountIn(goal.monthly, each);
+    const target = goalTarget(household, goal, each);
+    return target === null ? monthly : Math.min(monthly, Math.max(0, target - progress));
+  };
+  if (month <= currentMonth) return plannedWith(goalProgress(goalBefore(goal, month)), month);
+  const stillToSave = Math.max(
+    0,
+    plannedWith(goalProgress(goalBefore(goal, currentMonth)), currentMonth) - contributedIn([goal], currentMonth),
+  );
+  const nextMonth = addMonths(currentMonth, 1);
+  const expected = monthsFrom(nextMonth, monthsBetween(nextMonth, month)).reduce(
+    (progress, each) => progress + plannedWith(progress, each),
+    goalProgress(goalBefore(goal, nextMonth)) + stillToSave,
+  );
+  return plannedWith(expected, month);
 }
 
-export function monthPlan(household: Household, month: Month) {
+export function monthPlan(household: Household, month: Month, currentMonth = month) {
   const income = sum(incomesIn(household, month));
   const bills = sum(billsIn(household, month));
   const daily = amountIn(household.weekly, month) * weeksPerMonth;
   const goals = openGoals(household).reduce(
-    (total, goal) => total + plannedForGoal(household, goal, month),
+    (total, goal) => total + plannedForGoal(household, goal, month, currentMonth),
     0,
   );
   const needed = bills + daily + goals;
@@ -184,7 +196,7 @@ export function yearAhead(household: Household, currentMonth: Month): YearMonth[
     .map((month) => monthResult(household, month))
     .reduce((total, { left }) => total + left, household.openingCents);
   return monthsFrom(currentMonth, yearLength).map((month) => {
-    const plan = monthPlan(household, month);
+    const plan = monthPlan(household, month, currentMonth);
     const opening = balance;
     const actual = month === currentMonth ? alreadyHappened(household, month) : nothingYet;
     const result = plan.income - plan.needed - actual.beyondPlan + actual.withdrawn;

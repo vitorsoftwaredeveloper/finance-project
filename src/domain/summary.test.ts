@@ -557,3 +557,19 @@ describe("a corrected repetition", () => {
     expect(billsIn(yearly, "2027-06")).toHaveLength(1);
   });
 });
+
+describe("year with a dream that gets completed", () => {
+  const plannedGoals = (household: Household, month: string) =>
+    yearAhead(household, month).map(({ needed }) => (needed - 180_000) / 100);
+
+  it("stops asking once the planned savings reach the target", () => {
+    expect(plannedGoals(build(trip), january)).toEqual([500, 500, 500, 500, 500, 500, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("asks only for what is missing in the last month", () => {
+    const [dream] = build(trip).goals.slice(-1);
+    if (!dream) throw new Error("goal missing");
+    const household = contribute(dream, "2027-01-10", 80_000)(build(trip));
+    expect(plannedGoals(household, january).slice(0, 7)).toEqual([500, 500, 500, 500, 500, 200, 0]);
+  });
+});
