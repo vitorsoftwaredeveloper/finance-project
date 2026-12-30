@@ -215,6 +215,38 @@ describe("cost of living", () => {
   });
 });
 
+describe("changing how often a yearly bill repeats", () => {
+  const yearly = (monthNumber: number) => build(item("IPVA", 1200, 10, { kind: "yearly", monthNumber }));
+  const change = (household: Household, month: string, repetition: Repetition, currentMonth = month) =>
+    rescheduleItem(named(household, month, "IPVA"), {
+      name: "IPVA",
+      category: "casa",
+      dueDay: 10,
+      cents: 120_000,
+      repetition,
+      currentMonth,
+    })(household);
+
+  it.each<[string, Repetition]>([
+    ["monthly", { kind: "monthly" }],
+    ["another month of the year", { kind: "yearly", monthNumber: 4 }],
+    ["installments", { kind: "installments", count: 7, current: 6 }],
+  ])("does not invent late bills when it becomes %s", (_, repetition) => {
+    expect(pendingBefore(change(yearly(8), "2027-08", repetition), "out", "2027-08")).toEqual([]);
+  });
+
+  it("keeps a bill that was really late", () => {
+    const household = change(yearly(2), "2028-02", { kind: "monthly" });
+    expect(pendingBefore(household, "out", "2028-02").map(({ month }) => month)).toEqual(["2027-02"]);
+  });
+
+  it("keeps what was already paid", () => {
+    const household = change(pay("IPVA", "2027-02")(yearly(2)), "2028-02", { kind: "monthly" });
+    expect(monthResult(household, "2027-02").paidBills).toBe(120_000);
+    expect(pendingBefore(household, "out", "2028-02")).toEqual([]);
+  });
+});
+
 describe("a completed dream", () => {
   const saved = (reais: number) => build(trip, contribute("viagem", "2027-01-10", reais * 100));
   const reserveIn = (household: Household, month: string, currentMonth = month) => {

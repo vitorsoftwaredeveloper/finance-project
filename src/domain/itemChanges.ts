@@ -1,4 +1,4 @@
-import { type Day, type Month, addMonths, earlierMonth } from "./calendar";
+import { type Day, type Month, addMonths, earlierMonth, monthsUntil } from "./calendar";
 import {
   type CategoryId,
   type Change,
@@ -11,8 +11,8 @@ import {
   without,
 } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, isPending, isSettled, isSkipped, expectedCents, occurrenceKey, recordedOccurrences } from "./occurrences";
-import { type Repetition, happensIn, planNew, planSince, repeats } from "./schedule";
+import { type Occurrence, isPending, isSettled, isSkipped, expectedCents, occurrenceKey, occurrencesIn, recordedOccurrences } from "./occurrences";
+import { type Repetition, happensIn, planChanged, planNew, repeats } from "./schedule";
 
 type ItemDetails = { name: string; category: CategoryId; dueDay: number; cents: Cents };
 
@@ -92,7 +92,8 @@ export const rescheduleItem =
   (occurrence: Occurrence, { cents, repetition, currentMonth, ...details }: Reschedule): Change =>
   (household) => {
     const { item, month } = occurrence;
-    const target = { ...item, ...details, ...planSince(repetition, month, item.startMonth), endMonth: null };
+    const { plan, startsOver } = planChanged(item, repetition, month, currentMonth);
+    const target = { ...item, ...details, ...plan, endMonth: null };
     const happens = (each: { month: Month }) => happensIn(target, each.month);
     const keepsAmounts =
       cents === expectedCents(occurrence) && item.schedule.kind === repetition.kind && happens(occurrence);
@@ -114,7 +115,13 @@ export const rescheduleItem =
         ),
       },
     };
-    return keepAllAsSingles(paid.filter((each) => !happens(each)), next);
+    const late = startsOver
+      ? monthsUntil(item.startMonth, earlierMonth(plan.startMonth, currentMonth))
+          .flatMap((each) => occurrencesIn(household, each))
+          .filter((each) => each.item.id === item.id && isPending(each))
+          .map((each) => ({ ...each, item: target }))
+      : [];
+    return keepAllAsSingles([...late, ...paid.filter((each) => !happens(each))], next);
   };
 
 export const settle =

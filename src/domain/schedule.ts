@@ -1,4 +1,4 @@
-import { type Month, addMonths, earlierMonth, laterMonth, monthNumber, monthsBetween } from "./calendar";
+import { type Month, addMonths, earlierMonth, laterMonth, monthNumber, monthsBetween, monthsUntil } from "./calendar";
 import type { PlannedItem, Schedule } from "./household";
 
 type Installments = Extract<Schedule, { kind: "installments" }>;
@@ -43,3 +43,12 @@ export function planSince(repetition: Repetition, month: Month, since: Month): P
 
 export const planNew = (repetition: Repetition, month: Month, currentMonth: Month) =>
   planSince(repetition, month, repetition.kind === "monthly" ? month : earlierMonth(month, currentMonth));
+
+export function planChanged(item: PlannedItem, repetition: Repetition, month: Month, currentMonth: Month) {
+  const plan = planSince(repetition, month, item.startMonth);
+  const pastMonths = monthsUntil(item.startMonth, earlierMonth(month, currentMonth));
+  const addsPastMonths = pastMonths.some((each) => happensIn({ ...item, ...plan }, each) && !happensIn(item, each));
+  return addsPastMonths
+    ? { plan: planNew(repetition, month, currentMonth), startsOver: true }
+    : { plan, startsOver: false };
+}
