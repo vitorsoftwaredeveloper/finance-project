@@ -87,6 +87,12 @@ it("records an expense", async () => {
   expect(stored().expenses).toMatchObject([{ cents: 4_250, category: "mercado", date: "2027-01-10" }]);
 });
 
+it("asks for the balance at the start of the month, before anything already settled", async () => {
+  replaceHousehold({ ...sample(), startedOn: "2027-01-15" });
+  open("/ajustes");
+  expect(await screen.findByRole("button", { name: /^No banco em 1º de janeiro/ })).toBeTruthy();
+});
+
 it("accepts an opening balance in the red", async () => {
   replaceHousehold(sample());
   open("/ajustes");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clockDay, dayAndMonth, monthOf, shortDate, weeksPerMonth } from "../../domain/calendar";
+import { clockDay, dayAndMonth, dayIn, monthOf, shortDate, weeksPerMonth } from "../../domain/calendar";
 import { type Change, setPreferences, setWeekly } from "../../domain/changes";
 import { amountIn } from "../../domain/household";
 import { formatMoney, formatMoneyInput, maxCents, parseMoney } from "../../domain/money";
@@ -37,7 +37,7 @@ export function SettingsPage() {
   const close = () => setOpen(null);
   const weekly = amountIn(household.weekly, month);
   const { needed, margin } = monthPlan(household, month);
-  const openingTitle = `No banco em ${dayAndMonth(household.startedOn)}`;
+  const openingTitle = `No banco em ${dayAndMonth(dayIn(monthOf(household.startedOn), 1))}`;
 
   async function backup() {
     const savedOn = clockDay();

@@ -34,6 +34,7 @@ Valores guardados em centavos inteiros.
 - **Não teve este mês:** uma conta ou entrada que se repete pode ser pulada em um mês; vale zero nele e segue normal nos outros.
 - **Posso gastar esta semana:** semanada − gastos do dia a dia lançados no bloco atual.
 - **Economia do mês:** entradas recebidas − tudo que saiu, sem contar o que foi guardado para sonhos como gasto.
+- **Saldo inicial:** o que havia no banco no dia 1º do mês em que a família começou. Contas, entradas e gastos desde o dia 1º contam por cima dele.
 - **Saldo do ano:** o saldo final de cada mês abre o mês seguinte. No mês atual entram também as contas atrasadas (−), as entradas de meses anteriores sem marcar (+), o que passou do planejado no dia a dia ou no guardado (−) e o que foi tirado do guardado (+).
 - **Usar ou retirar:** o dinheiro tirado de um sonho ou investimento volta para o saldo do mês; a compra é lançada como gasto. Sonho usado continua completo; reserva e investimentos voltam a pedir o valor por mês.
 - **Apagar sonho ou investimento:** não muda meses passados. O que saiu do saldo desde o início volta no dia em que foi apagado; o que já existia antes não entra no saldo.
