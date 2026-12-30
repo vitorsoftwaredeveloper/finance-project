@@ -8,7 +8,7 @@ import { Choice, MoneyField } from "../../ui/fields";
 type Side = "positive" | "negative";
 
 const sides: { value: Side; label: string }[] = [
-  { value: "positive", label: "Tinha dinheiro" },
+  { value: "positive", label: "Com dinheiro" },
   { value: "negative", label: "No vermelho" },
 ];
 
