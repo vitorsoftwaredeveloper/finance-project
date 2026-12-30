@@ -117,8 +117,8 @@ export function SpendingPage() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
           {allowance > 0 && (
             <section className="grid gap-3">
-              <h2 className="text-lg font-bold">Dia a dia</h2>
-              <Ribbon label="Gastos do dia a dia" value={daily} total={allowance} />
+              <h2 className="text-lg font-bold">Saldo livre</h2>
+              <Ribbon label="Gasto do saldo livre" value={daily} total={allowance} />
               <p className="text-soft">
                 <Amount cents={daily} strong /> de{" "}
                 <Amount cents={allowance} />

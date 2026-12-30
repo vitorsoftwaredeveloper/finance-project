@@ -43,7 +43,7 @@ export function HomePage() {
   const remaining = plan.needed - covered;
   const parts = [
     { label: "Contas", cents: plan.bills },
-    { label: "Dia a dia", cents: plan.daily },
+    { label: "Saldo livre", cents: plan.daily },
     { label: "Investimentos", cents: plan.goals },
   ].filter(({ cents }) => cents > 0);
   const unpaid = pendingIn(household, "out", month);

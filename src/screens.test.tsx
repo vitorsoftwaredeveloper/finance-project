@@ -242,3 +242,10 @@ it("says the maximum when an amount is too large", async () => {
   expect(dialog().getByText(/^O máximo é/)).toBeTruthy();
   expect(dialog().queryByText(/Use só números/)).toBeNull();
 });
+
+it.each(["/", "/gastos"])("calls the money for the weeks free balance on %s", async (path) => {
+  replaceHousehold(sample());
+  open(path);
+  expect((await screen.findAllByText("Saldo livre")).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Dia a dia")).toBeNull();
+});
