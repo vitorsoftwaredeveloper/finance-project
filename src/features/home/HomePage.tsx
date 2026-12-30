@@ -1,5 +1,5 @@
 import { ChevronRight, Settings } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router";
 import { dayNumber, daysBetween, monthName, monthOf, weekdayName } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
@@ -21,7 +21,12 @@ export function HomePage() {
   const [editing, setEditing] = useState<Occurrence | null>(null);
   const today = useToday();
   const month = monthOf(today);
-  const { needed, covered, used } = monthProgress(household, month);
+  const { plan, covered, contributed, used } = monthProgress(household, month);
+  const parts = [
+    { label: "Contas", cents: plan.bills },
+    { label: "Dia a dia", cents: plan.daily },
+    { label: "Sonhos", cents: plan.goals },
+  ].filter(({ cents }) => cents > 0);
   const week = weekSummary(household, today);
   const unpaid = unpaidBillsIn(household, month);
   const upcoming = [...unpaidBillsBefore(household, month), ...unpaid];
@@ -49,10 +54,21 @@ export function HomePage() {
         <div className="grid gap-5 sm:gap-6">
           <section className="grid gap-3 rounded-2xl bg-mint p-4 sm:p-7">
             <h2 className="font-semibold">Preciso este mês</h2>
-            <BigAmount cents={needed} size={3} />
-            <Ribbon size="large" label="Pago ou gasto" value={covered} total={needed} />
+            <BigAmount cents={plan.needed} size={3} />
+            {parts.length > 0 && (
+              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                {parts.map(({ label, cents }) => (
+                  <Fragment key={label}>
+                    <dt>{label}</dt>
+                    <dd className="amount text-right font-semibold">{formatMoney(cents)}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            )}
+            <Ribbon size="large" label="Pago ou gasto" value={covered} total={plan.needed} />
             <p>
-              <span className="amount font-semibold">{formatMoney(used)}</span> pagos ou gastos
+              <span className="amount font-semibold">{formatMoney(used)}</span>{" "}
+              {contributed > 0 ? "pagos, gastos ou guardados" : "pagos ou gastos"}
             </p>
           </section>
 

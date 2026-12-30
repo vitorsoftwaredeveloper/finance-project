@@ -82,7 +82,7 @@ export function monthProgress(household: Household, month: Month) {
     result.paidBills +
     Math.min(result.daily, plan.daily) +
     Math.min(result.contributed, plan.goals);
-  return { needed: plan.needed, covered, used: result.spent + result.contributed };
+  return { plan, covered, contributed: result.contributed, used: result.spent + result.contributed };
 }
 
 export function weekSummary(household: Household, day: Day) {
