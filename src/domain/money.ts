@@ -12,7 +12,7 @@ const reaisWithCents = new Intl.NumberFormat("pt-BR", { style: "currency", curre
 const plainNumber = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2 });
 
 export const formatMoney = (cents: Cents) =>
-  (cents % 100 === 0 ? wholeReais : reaisWithCents).format(cents / 100);
+  (cents % 100 === 0 ? wholeReais : reaisWithCents).format(cents / 100 + 0);
 
 export const formatMoneyInput = (cents: Cents) => plainNumber.format(cents / 100);
 

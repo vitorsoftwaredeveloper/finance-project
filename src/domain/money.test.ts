@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseMoney } from "./money";
+import { formatMoney, parseMoney } from "./money";
 
 it.each([
   ["42", 4_200],
@@ -13,4 +13,8 @@ it.each([
   ["9999999999999", null],
 ])("reads %s", (text, cents) => {
   expect(parseMoney(text)).toBe(cents);
+});
+
+it("never shows a minus sign on zero", () => {
+  expect(formatMoney(-0)).toBe(formatMoney(0));
 });
