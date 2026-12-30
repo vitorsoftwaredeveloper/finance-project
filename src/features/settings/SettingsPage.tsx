@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { clockDay, monthOf, shortDate, today } from "../../domain/calendar";
+import { clockDay, dayAndMonth, monthOf, shortDate, today } from "../../domain/calendar";
 import { type Change, setPreferences, setWeekly } from "../../domain/changes";
 import { amountIn } from "../../domain/household";
 import type { Cents } from "../../domain/money";
@@ -67,7 +67,7 @@ export function SettingsPage() {
           }}
         >
           <MoneyField label="Para gastar por semana" cents={weekly} onChange={setWeeklyCents} required />
-          <MoneyField label="Saldo em conta quando começou" cents={opening} onChange={setOpening} required />
+          <MoneyField label={`Quanto tinha no banco em ${dayAndMonth(household.startedOn)}?`} cents={opening} onChange={setOpening} required />
           <div className="grid gap-5 sm:grid-cols-2 sm:items-end sm:gap-3">
             <InputField label="Folga para imprevistos (%)" type="number" inputMode="numeric" min={0} max={100} required value={margin} onChange={setMargin} />
             <InputField label="Reserva (meses)" type="number" inputMode="numeric" min={1} max={24} required value={reserve} onChange={setReserve} />

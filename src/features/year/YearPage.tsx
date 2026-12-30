@@ -38,7 +38,7 @@ export function YearPage() {
         </span>
       </div>
       <ol className="border-t border-line">
-        {year.map(({ month, income, needed, closing, outlook }) => {
+        {year.map(({ month, opening, income, needed, closing, outlook }) => {
           const label = outlookLabels[outlook];
           const tight = outlook === "tight";
           const special = billsIn(household, month).filter(({ item }) => item.schedule.kind !== "monthly");
@@ -63,15 +63,19 @@ export function YearPage() {
                   </span>
                 </summary>
                 <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 pb-5 wide:max-w-md">
+                  <dt className="text-soft">Tinha antes</dt>
+                  <dd className="amount text-right">{formatMoney(opening)}</dd>
                   <dt className="text-soft">Entra</dt>
                   <dd className="amount text-right">{formatMoney(income)}</dd>
+                  <dt className="text-soft">Precisa</dt>
+                  <dd className="amount text-right">{formatMoney(-needed)}</dd>
                   {special.map(({ key, item, cents }) => (
-                    <div key={key} className="col-span-2 flex justify-between gap-4">
-                      <dt className="min-w-0 wrap-anywhere text-soft">{item.name}</dt>
+                    <div key={key} className="col-span-2 flex justify-between gap-4 pl-4 text-[0.95rem]">
+                      <dt className="min-w-0 wrap-anywhere text-soft">Inclui {item.name}</dt>
                       <dd className="amount">{formatMoney(cents)}</dd>
                     </div>
                   ))}
-                  <dt className="font-semibold">Saldo no fim do mês</dt>
+                  <dt className="font-semibold">Deve sobrar no banco</dt>
                   <dd className={`amount text-right font-bold ${closing < 0 ? "text-tomato" : ""}`}>{formatMoney(closing)}</dd>
                 </dl>
               </details>

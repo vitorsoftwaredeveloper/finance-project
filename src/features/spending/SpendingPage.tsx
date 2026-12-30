@@ -34,10 +34,12 @@ export function SpendingPage() {
   const previous = new Map(
     spendingByCategory(household, previousMonth).map(({ category, cents }) => [category, cents]),
   );
+  const positiveTitle = month === currentMonth ? "Sobrou até agora" : "Economia";
+  const savedTitle = saved < 0 ? "Saiu mais do que entrou" : positiveTitle;
   const history = savingsHistory(household, month, historyLength);
 
   return (
-    <Page title="Gastos" aside={<MonthPicker month={month} min={firstMonth} max={currentMonth} onChange={setMonth} />}>
+    <Page title="Resumo" aside={<MonthPicker month={month} min={firstMonth} max={currentMonth} onChange={setMonth} />}>
       <div className="two-columns wide:grid-rows-[auto_1fr]">
         <section className="grid grid-cols-[minmax(0,1fr)] gap-2 wide:col-start-1 wide:row-span-2 wide:row-start-1">
           <h2 className="text-lg font-bold">Para onde foi</h2>
@@ -89,7 +91,7 @@ export function SpendingPage() {
 
         <div className="order-first grid grid-cols-[minmax(0,1fr)] gap-8 wide:order-none">
           <section>
-            <h2 className="font-semibold">{saved < 0 ? "Saiu mais do que entrou" : "Economia"}</h2>
+            <h2 className="font-semibold">{savedTitle}</h2>
             <BigAmount cents={Math.abs(saved)} size={3} className={saved < 0 ? "text-tomato" : "text-green"} />
             <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
               <dt className="text-soft">Entrou</dt>
@@ -101,7 +103,7 @@ export function SpendingPage() {
           {allowance > 0 && (
             <section className="grid gap-2">
               <h2 className="flex flex-wrap justify-between gap-x-3 font-semibold">
-                Dia a dia
+                Limite do dia a dia
                 <span>
                   <span className="amount">{formatMoney(daily)}</span>{" "}
                   <span className="amount font-normal text-soft">de {formatMoney(allowance)}</span>

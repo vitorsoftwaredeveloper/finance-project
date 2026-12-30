@@ -14,7 +14,7 @@ const beforeExpense: Destination[] = [
   { to: "/contas", label: "Contas", Icon: ListChecks },
 ];
 const afterExpense: Destination[] = [
-  { to: "/gastos", label: "Gastos", Icon: ChartNoAxesColumn },
+  { to: "/gastos", label: "Resumo", Icon: ChartNoAxesColumn },
   { to: "/ano", label: "Ano", Icon: CalendarRange },
 ];
 const secondary: Destination[] = [

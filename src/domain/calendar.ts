@@ -75,6 +75,8 @@ const shortMonth = format({ month: "short" });
 export const weekdayName = format({ weekday: "long" });
 export const shortDate = format({ day: "2-digit", month: "2-digit", year: "numeric" });
 export const monthName = (month: Month) => longMonth(`${month}-01`);
+export const dayAndMonth = (day: Day) =>
+  `${dayNumber(day) === 1 ? "1º" : dayNumber(day)} de ${monthName(monthOf(day))}`;
 export const shortMonthName = (month: Month) => shortMonth(`${month}-01`).replace(".", "");
 export const monthTitle = (month: Month) => {
   const name = monthName(month);

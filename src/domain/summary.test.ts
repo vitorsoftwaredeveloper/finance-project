@@ -235,7 +235,8 @@ describe("spending and year", () => {
     const year = yearAhead(family(), january);
     expect(year).toHaveLength(13);
     year.slice(1).forEach((each, index) => {
-      expect(each.closing - (year[index]?.closing ?? 0)).toBe(each.income - each.needed);
+      expect(each.opening).toBe(year[index]?.closing);
+      expect(each.closing).toBe(each.opening + each.income - each.needed);
     });
   });
 

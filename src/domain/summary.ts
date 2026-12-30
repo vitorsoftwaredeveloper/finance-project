@@ -121,6 +121,7 @@ export function spendingByCategory(household: Household, month: Month): Category
 
 export type YearMonth = {
   month: Month;
+  opening: Cents;
   income: Cents;
   needed: Cents;
   closing: Cents;
@@ -141,9 +142,11 @@ export function yearAhead(household: Household, currentMonth: Month): YearMonth[
     .reduce((total, { saved, contributed }) => total + saved - contributed, household.openingCents);
   return monthsFrom(currentMonth, yearLength).map((month) => {
     const plan = monthPlan(household, month);
+    const opening = balance;
     balance += plan.income - plan.needed;
     return {
       month,
+      opening,
       income: plan.income,
       needed: plan.needed,
       closing: balance,

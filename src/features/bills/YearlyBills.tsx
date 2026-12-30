@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { dayNumber, monthName } from "../../domain/calendar";
+import { dayAndMonth } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
 import type { Occurrence } from "../../domain/occurrences";
 import { Button } from "../../ui/Button";
@@ -26,7 +26,7 @@ export function YearlyBills({ bills, onOpen, onAdd }: YearlyBillsProps) {
                 <span className="min-w-0 flex-1 basis-32">
                   <span className="block font-semibold wrap-anywhere">{occurrence.item.name}</span>
                   <span className="block text-[0.95rem] text-soft">
-                    {dayNumber(occurrence.due)} de {monthName(occurrence.month)}
+                    {dayAndMonth(occurrence.due)}
                   </span>
                 </span>
                 <span className="amount font-semibold">{formatMoney(occurrence.cents)}</span>
