@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-`npm test`, `npm run lint` e `npm run build` verificam o projeto.
+`npm test`, `npm run lint` e `npm run build` verificam o projeto. A Vercel roda os três a cada push na `main` e só publica se todos passarem.
 
 | Pasta | O que tem |
 | --- | --- |
