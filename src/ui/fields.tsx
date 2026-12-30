@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { monthName, monthsFrom } from "../domain/calendar";
 import { limits } from "../domain/household";
-import { type Cents, formatMoney, formatMoneyInput, parseMoney } from "../domain/money";
+import { type Cents, formatMoney, formatMoneyInput, maxCents, parseMoney, readMoney } from "../domain/money";
 
 const inputStyle =
   "min-h-12 w-full min-w-0 rounded-xl border border-soft bg-surface px-4 text-base text-ink placeholder:text-soft";
@@ -99,12 +99,12 @@ type MoneyFieldProps = {
   autoFocus?: boolean;
 };
 
-export function MoneyField({ label, cents, onChange, size = "normal", required = false, allowZero = false, max, autoFocus = false }: MoneyFieldProps) {
+export function MoneyField({ label, cents, onChange, size = "normal", required = false, allowZero = false, max = maxCents, autoFocus = false }: MoneyFieldProps) {
   const [text, setText] = useState(cents === null ? "" : formatMoneyInput(cents));
   const input = useRef<HTMLInputElement>(null);
-  const typed = parseMoney(text);
+  const typed = readMoney(text);
   const unreadable = text !== "" && typed === null;
-  const aboveMax = max !== undefined && typed !== null && typed > max;
+  const aboveMax = typed !== null && typed > max;
   const invalid = unreadable || aboveMax;
   const hint = aboveMax ? `O máximo é ${formatMoney(max)}.` : formatHint;
   const needsAmount = required && !allowZero && typed === 0;

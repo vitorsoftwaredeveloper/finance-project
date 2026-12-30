@@ -233,3 +233,12 @@ it("keeps the dialog open on an outside tap after a saved amount is removed", as
   fireEvent.click(screen.getByRole("dialog"));
   expect(screen.queryByRole("dialog")).toBeTruthy();
 });
+
+it("says the maximum when an amount is too large", async () => {
+  replaceHousehold(sample());
+  open("/gastos");
+  fireEvent.click(await screen.findByRole("button", { name: "Lançar gasto" }));
+  fill("Quanto foi?", "9999999999999");
+  expect(dialog().getByText(/^O máximo é/)).toBeTruthy();
+  expect(dialog().queryByText(/Use só números/)).toBeNull();
+});

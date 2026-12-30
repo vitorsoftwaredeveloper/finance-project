@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { dayAndMonth, dayIn, monthOf, shortDate } from "../../domain/calendar";
 import { type Change, amountIn, firstMonth, limits, setPreferences, setWeekly } from "../../domain/household";
-import { formatMoney, formatMoneyInput, maxCents, parseMoney } from "../../domain/money";
+import { formatMoney, formatMoneyInput, maxCents, readMoney } from "../../domain/money";
 import { dailyAllowance, monthPlan, reserveTarget } from "../../domain/summary";
 import { backUp } from "../../store/backup";
 import { useToday } from "../../store/clock";
@@ -56,7 +56,7 @@ export function SettingsPage() {
               max={maxCents}
               format={formatMoney}
               formatInput={formatMoneyInput}
-              parse={parseMoney}
+              parse={readMoney}
               onChange={(cents) => adjust(setWeekly(month, cents))}
             />
             <Stepper
