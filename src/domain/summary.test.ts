@@ -527,3 +527,33 @@ describe("real balance", () => {
     return (household: Household) => saveGoalStartedWith(goalNamed(trip(household), "Viagem"), reais * 100)(household);
   }
 });
+
+describe("a corrected repetition", () => {
+  const details = { name: "Curso", category: "escola" as const, dueDay: 5 };
+
+  it("keeps each month's amount when only the number of installments changes", () => {
+    const course = build(item("Curso", 100, 5, { kind: "installments", count: 10 }));
+    const costlier = editOccurrence(named(course, january, "Curso"), { ...details, cents: 15_000, scope: "thisMonth" })(course);
+    const longer = rescheduleItem(named(costlier, january, "Curso"), {
+      ...details,
+      cents: 15_000,
+      schedule: { kind: "installments", count: 12 },
+      startMonth: january,
+      validFrom: january,
+    })(costlier);
+    expect([january, "2027-02", "2027-12"].map((month) => named(longer, month, "Curso").cents)).toEqual([15_000, 10_000, 10_000]);
+  });
+
+  it("brings back a bill that had stopped", () => {
+    const course = build(item("Curso", 100, 5));
+    const stopped = removeFrom(named(course, "2027-02", "Curso"))(course);
+    const yearly = rescheduleItem(named(stopped, january, "Curso"), {
+      ...details,
+      cents: 10_000,
+      schedule: { kind: "yearly", monthNumber: 6 },
+      startMonth: january,
+      validFrom: january,
+    })(stopped);
+    expect(billsIn(yearly, "2027-06")).toHaveLength(1);
+  });
+});
