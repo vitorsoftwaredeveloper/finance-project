@@ -18,12 +18,12 @@ export const formatMoneyInput = (cents: Cents) => plainNumber.format(cents / 100
 
 export const maxCents = 100_000_000_000;
 
+const typedMoney = /^(?<reais>\d+|\d{1,3}(?:\.\d{3})+)(?:[.,](?<cents>\d{0,2}))?$/;
+
 export function readMoney(text: string): Cents | null {
-  const typed = text.replace(/R\$|\s/g, "");
-  const usesDotAsDecimal = !typed.includes(",") && /^\d+\.\d{1,2}$/.test(typed);
-  const normalized = usesDotAsDecimal ? typed : typed.replaceAll(".", "").replace(",", ".");
-  if (!/^\d+(\.\d{0,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100);
+  const parts = typedMoney.exec(text.replace(/R\$|\s/g, ""))?.groups;
+  if (!parts?.reais) return null;
+  return Number(parts.reais.replaceAll(".", "")) * 100 + Number((parts.cents ?? "").padEnd(2, "0"));
 }
 
 export function parseMoney(text: string): Cents | null {
