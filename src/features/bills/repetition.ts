@@ -24,10 +24,7 @@ export function repetitionOf(item: PlannedItem, month: Month): Repetition {
     : repetition;
 }
 
-export const sameRepetition = (a: Repetition, b: Repetition) =>
-  JSON.stringify([toSchedule(a), a.installment]) === JSON.stringify([toSchedule(b), b.installment]);
-
-export function toSchedule({ kind, yearlyMonth, installmentCount }: Repetition): Schedule | null {
+function toSchedule({ kind, yearlyMonth, installmentCount }: Repetition): Schedule | null {
   switch (kind) {
     case null:
       return null;
@@ -49,3 +46,6 @@ export function planOf(repetition: Repetition, month: Month, since: Month): { sc
   const first = current - monthsBetween(startMonth, month);
   return { schedule: first > 1 ? { ...schedule, first } : schedule, startMonth };
 }
+
+export const sameRepetition = (a: Repetition, b: Repetition, month: Month) =>
+  JSON.stringify(planOf(a, month, month)) === JSON.stringify(planOf(b, month, month));

@@ -24,7 +24,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   const [scope, setScope] = useState<OccurrenceEdit["scope"]>("thisMonth");
   const [initialRepetition] = useState(() => repetitionOf(item, month));
   const [repetition, setRepetition] = useState(initialRepetition);
-  const rescheduled = !sameRepetition(repetition, initialRepetition);
+  const rescheduled = !sameRepetition(repetition, initialRepetition, month);
   const asksScope = !rescheduled && item.schedule.kind !== "once" && cents !== occurrence.cents;
 
   const keepsPayment = occurrence.settledOn !== null && item.schedule.kind !== "once";

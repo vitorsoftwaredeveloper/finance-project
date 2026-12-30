@@ -167,3 +167,13 @@ it("keeps earlier installments when only the total changes", async () => {
   expect(await screen.findByText(/parcela 3 de 12/)).toBeTruthy();
   expect(screen.getByText(/parcela 1 de 12/)).toBeTruthy();
 });
+
+it("ignores installment numbers typed before going back to a monthly bill", async () => {
+  replaceHousehold(sample());
+  open("/contas");
+  fireEvent.click(await screen.findByRole("button", { name: /^Aluguel/ }));
+  chooseInstallments("3", "10");
+  fireEvent.click(dialog().getByRole("radio", { name: "Todo mês" }));
+  fill("Valor", "2000");
+  expect(dialog().getByRole("radio", { name: "Só em janeiro" })).toBeTruthy();
+});
