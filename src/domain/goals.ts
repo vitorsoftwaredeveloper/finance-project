@@ -1,5 +1,5 @@
 import { type Day, type Month, addMonths, dayIn, monthOf } from "./calendar";
-import { type Change, type Goal, type Household, firstMonth, newId, upsert, without } from "./household";
+import { type Change, type Goal, type Household, firstMonth, newId, upsert, withAmountFrom, without } from "./household";
 import { type Cents, totalCents } from "./money";
 
 export const isInvestment = ({ target }: Goal) => target.kind !== "amount";
@@ -37,6 +37,21 @@ const updateGoal =
   (id: string, update: (goal: Goal) => Goal): Change =>
   (household) => ({ ...household, goals: household.goals.map((goal) => (goal.id === id ? update(goal) : goal)) });
 
+type GoalEdit = Pick<Goal, "name" | "target"> & { monthlyCents: Cents; month: Month; removedIds: readonly string[] };
+
+export const editGoal = (id: string, { name, target, monthlyCents, month, removedIds }: GoalEdit): Change =>
+  updateGoal(id, (goal) => {
+    const kept = (entries: Goal["contributions"]) => entries.filter((entry) => !removedIds.includes(entry.id));
+    return {
+      ...goal,
+      name,
+      target,
+      monthly: withAmountFrom(goal.monthly, month, monthlyCents),
+      contributions: kept(goal.contributions),
+      withdrawals: kept(goal.withdrawals),
+    };
+  });
+
 const withContribution = (goal: Goal, date: Day, cents: Cents): Goal => ({
   ...goal,
   contributions: [...goal.contributions, { id: newId(), date, cents }],
@@ -53,10 +68,10 @@ export const contribute = (goalId: string, date: Day, cents: Cents): Change =>
 export const withdraw = (goalId: string, date: Day, cents: Cents): Change =>
   updateGoal(goalId, (goal) => withWithdrawal(goal, date, cents));
 
-export const saveGoalStartedWith =
-  (goal: Goal, cents: Cents): Change =>
+export const startGoalWith =
+  (goalId: string, cents: Cents): Change =>
   (household) =>
-    saveGoal(withContribution(goal, dayIn(addMonths(firstMonth(household), -1), 31), cents))(household);
+    contribute(goalId, dayIn(addMonths(firstMonth(household), -1), 31), cents)(household);
 
 export const removeGoal =
   (goalId: string, date: Day): Change =>

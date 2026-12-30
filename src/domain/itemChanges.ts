@@ -11,7 +11,7 @@ import {
   without,
 } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, isPending, isSettled, isSkipped, expectedCents, occurrenceKey, occurrencesIn, recordedOccurrences } from "./occurrences";
+import { type Occurrence, isPending, isSettled, isSkipped, expectedCents, latest, occurrenceKey, occurrencesIn, recordedOccurrences } from "./occurrences";
 import { type Repetition, happensIn, planChanged, planNew, repeats } from "./schedule";
 
 type ItemDetails = { name: string; category: CategoryId; dueDay: number; cents: Cents };
@@ -62,11 +62,17 @@ const keepAllAsSingles = (occurrences: Occurrence[], household: Household) =>
     .filter((occurrence) => !isSkipped(occurrence))
     .reduce((current, occurrence) => keepAsSingle(occurrence)(current), household);
 
+const centsChosen = (typed: Cents, shown: Occurrence, current: Occurrence) =>
+  typed === expectedCents(shown) ? expectedCents(current) : typed;
+
 export type OccurrenceEdit = ItemDetails & { scope: "thisMonth" | "fromNowOn" };
 
 export const editOccurrence =
-  (occurrence: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>
+  (shown: Occurrence, { cents: typed, scope, ...details }: OccurrenceEdit): Change =>
   (household) => {
+    const occurrence = latest(household, shown);
+    if (!occurrence) return household;
+    const cents = centsChosen(typed, shown, occurrence);
     const { item, key, month, settledOn } = occurrence;
     const skipped = isSkipped(occurrence);
     const edited = { ...item, ...details };
@@ -89,8 +95,11 @@ export const editOccurrence =
 type Reschedule = ItemDetails & { repetition: Repetition; currentMonth: Month };
 
 export const rescheduleItem =
-  (occurrence: Occurrence, { cents, repetition, currentMonth, ...details }: Reschedule): Change =>
+  (shown: Occurrence, { cents: typed, repetition, currentMonth, ...details }: Reschedule): Change =>
   (household) => {
+    const occurrence = latest(household, shown);
+    if (!occurrence) return household;
+    const cents = centsChosen(typed, shown, occurrence);
     const { item, month } = occurrence;
     const { plan, startsOver } = planChanged(item, repetition, month, currentMonth);
     const target = { ...item, ...details, ...plan, endMonth: null };
@@ -125,8 +134,10 @@ export const rescheduleItem =
   };
 
 export const settle =
-  (occurrence: Occurrence, settledOn: Day | null): Change =>
+  (shown: Occurrence, settledOn: Day | null): Change =>
   (household) => {
+    const occurrence = latest(household, shown);
+    if (!occurrence) return household;
     const { item, key, month, cents } = occurrence;
     const isUsual = isSkipped(occurrence) || cents === amountIn(item.amounts, month);
     const record = { cents: settledOn === null && isUsual ? null : cents, settledOn };
@@ -138,8 +149,11 @@ export const skip =
   (household) => ({ ...household, records: { ...household.records, [key]: { cents: 0, settledOn: date } } });
 
 export const removeFrom =
-  ({ item, month }: Occurrence): Change =>
+  (shown: Occurrence): Change =>
   (household) => {
+    const occurrence = latest(household, shown);
+    if (!occurrence) return household;
+    const { item, month } = occurrence;
     const isFromHere = (each: Occurrence) => each.month >= month;
     const paidFromHere = repeats(item) ? settledOccurrences(household, item).filter(isFromHere) : [];
     const endMonth = addMonths(month, -1);

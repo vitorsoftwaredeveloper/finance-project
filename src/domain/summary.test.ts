@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contribute, goalProgress, openGoals, removeGoal, saveGoal, saveGoalStartedWith, savedInGoal, withdraw } from "./goals";
+import { contribute, editGoal, goalProgress, openGoals, removeGoal, saveGoal, savedInGoal, startGoalWith, withdraw } from "./goals";
 import { type CategoryId, type Goal, type Household, newGoal, newHousehold, saveExpense } from "./household";
 import { addItem, editOccurrence, removeFrom, rescheduleItem, settle, skip } from "./itemChanges";
 import { billsIn, incomesIn, occurrencesIn, pendingBefore, yearlyBillsFrom } from "./occurrences";
@@ -51,6 +51,9 @@ const named = (household: Household, month: string, name: string) => {
 
 const pay = (name: string, month = january) => (household: Household) =>
   settle(named(household, month, name), `${month}-05`)(household);
+
+const saveGoalStartedWith = (goal: Goal, cents: number) => (household: Household) =>
+  startGoalWith(goal.id, cents)(saveGoal(goal)(household));
 
 const trip = saveGoal({
   ...newGoal("Viagem", { kind: "amount", cents: 300_000 }, [{ from: january, cents: 50_000 }]),
@@ -244,6 +247,47 @@ describe("changing how often a yearly bill repeats", () => {
     const household = change(pay("IPVA", "2027-02")(yearly(2)), "2028-02", { kind: "monthly" });
     expect(monthResult(household, "2027-02").paidBills).toBe(120_000);
     expect(pendingBefore(household, "out", "2028-02")).toEqual([]);
+  });
+});
+
+describe("a dialog opened before another tab changed the data", () => {
+  const start = build(item("Luz", 180, 15));
+  const details = { name: "Luz", category: "casa", dueDay: 15 } as const;
+
+  it("keeps the payment when the amount is edited", () => {
+    const shown = named(start, january, "Luz");
+    const edited = editOccurrence(shown, { ...details, cents: 20_000, scope: "thisMonth" })(pay("Luz")(start));
+    expect(named(edited, january, "Luz")).toMatchObject({ cents: 20_000, settledOn: "2027-01-05" });
+  });
+
+  it("keeps the new amount when only the name is edited", () => {
+    const shown = named(start, january, "Luz");
+    const changed = editOccurrence(shown, { ...details, cents: 25_000, scope: "fromNowOn" })(start);
+    const renamed = editOccurrence(shown, { ...details, name: "Energia", cents: 18_000, scope: "thisMonth" })(changed);
+    expect(named(renamed, "2027-02", "Energia").cents).toBe(25_000);
+  });
+
+  it("pays the new amount", () => {
+    const shown = named(start, january, "Luz");
+    const changed = editOccurrence(shown, { ...details, cents: 25_000, scope: "fromNowOn" })(start);
+    expect(monthResult(settle(shown, "2027-01-05")(changed), january).paidBills).toBe(25_000);
+  });
+
+  it("does not bring back a removed bill", () => {
+    const shown = named(start, january, "Luz");
+    const removed = removeFrom(shown)(start);
+    const edited = editOccurrence(shown, { ...details, cents: 20_000, scope: "thisMonth" })(removed);
+    expect(occurrencesIn(edited, january)).toEqual([]);
+  });
+
+  it("keeps what was saved for a dream and removes only the chosen entry", () => {
+    const [first, second] = [contribute("viagem", "2027-01-10", 10_000), contribute("viagem", "2027-01-12", 7_000)];
+    const opened = build(trip, first);
+    const removedIds = opened.goals.flatMap(({ contributions }) => contributions.map(({ id }) => id));
+    const plan = { name: "Praia", target: { kind: "amount", cents: 300_000 }, monthlyCents: 50_000, month: january, removedIds: [] } as const;
+    const progress = (household: Household) => household.goals.filter(({ id }) => id === "viagem").map(goalProgress);
+    expect(progress(editGoal("viagem", plan)(second(opened)))).toEqual([17_000]);
+    expect(progress(editGoal("viagem", { ...plan, removedIds })(second(opened)))).toEqual([7_000]);
   });
 });
 

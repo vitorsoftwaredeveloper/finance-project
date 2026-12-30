@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type Month, today } from "../../domain/calendar";
-import { removeGoal, saveGoal, saveGoalStartedWith, savedInGoal } from "../../domain/goals";
-import { type Goal, amountIn, newGoal, withAmountFrom } from "../../domain/household";
+import { editGoal, removeGoal, saveGoal, savedInGoal, startGoalWith } from "../../domain/goals";
+import { type Goal, amountIn, newGoal } from "../../domain/household";
 import type { Cents } from "../../domain/money";
 import { change } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
@@ -18,8 +18,11 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
     goal?.target ?? (kind === "investment" ? { kind: "open" } : null),
   );
   const [monthly, setMonthly] = useState<Cents | null>(goal ? amountIn(goal.monthly, month) : null);
-  const [contributions, setContributions] = useState(goal?.contributions ?? []);
-  const [withdrawals, setWithdrawals] = useState(goal?.withdrawals ?? []);
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const kept = (entries: Goal["contributions"] = []) => entries.filter(({ id }) => !removedIds.includes(id));
+  const contributions = kept(goal?.contributions);
+  const withdrawals = kept(goal?.withdrawals);
+  const removeEntry = (id: string) => setRemovedIds([...removedIds, id]);
   const available = goal ? savedInGoal({ ...goal, contributions, withdrawals }) : 0;
   const [startedWith, setStartedWith] = useState<Cents | null>(null);
   const isEmpty = contributions.length === 0;
@@ -29,11 +32,11 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
   function submit() {
     if (!target) return;
     const named = name.trim();
-    const plannedMonthly = withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0);
-    const edited: Goal = goal
-      ? { ...goal, name: named, target, monthly: plannedMonthly, contributions, withdrawals }
-      : newGoal(named, target, plannedMonthly);
-    change(isEmpty && startedWith ? saveGoalStartedWith(edited, startedWith) : saveGoal(edited), `${edited.name}: salvo`);
+    const monthlyCents = monthly ?? 0;
+    const edited = goal ?? newGoal(named, target, [{ from: month, cents: monthlyCents }]);
+    const save = goal ? editGoal(goal.id, { name: named, target, monthlyCents, month, removedIds }) : saveGoal(edited);
+    const start = isEmpty && startedWith ? startGoalWith(edited.id, startedWith) : null;
+    change((household) => (start ? start(save(household)) : save(household)), `${named}: salvo`);
     onClose();
   }
 
@@ -78,12 +81,12 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
           title={text.list}
           entries={contributions}
           canRemove={({ cents }) => cents <= available}
-          onRemove={(id) => setContributions(contributions.filter((each) => each.id !== id))}
+          onRemove={removeEntry}
         />
         <SavingsEntries
           title={text.taken}
           entries={withdrawals}
-          onRemove={(id) => setWithdrawals(withdrawals.filter((each) => each.id !== id))}
+          onRemove={removeEntry}
         />
       </DialogForm>
     </Dialog>

@@ -41,6 +41,11 @@ function occurrenceOf(item: PlannedItem, month: Month, records: Records): Occurr
 export const expectedCents = (occurrence: Occurrence) =>
   isSkipped(occurrence) ? amountIn(occurrence.item.amounts, occurrence.month) : occurrence.cents;
 
+export function latest({ items, records }: Household, { item: { id }, month }: Occurrence) {
+  const item = items.find((each) => each.id === id);
+  return item && occurrenceOf(item, month, records);
+}
+
 export const recordedOccurrences = (item: PlannedItem, records: Records) =>
   Object.keys(records)
     .map((key) => ({ key, month: key.slice(0, key.indexOf("/")) }))
