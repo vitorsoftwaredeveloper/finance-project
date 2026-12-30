@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from "react-router";
+import { Navigate, Outlet, type RouteObject, ScrollRestoration } from "react-router";
 import { BillsPage } from "./features/bills/BillsPage";
 import { GoalsPage } from "./features/goals/GoalsPage";
 import { HomePage } from "./features/home/HomePage";
@@ -9,7 +9,7 @@ import { SpendingPage } from "./features/spending/SpendingPage";
 import { StartPage } from "./features/start/StartPage";
 import { YearPage } from "./features/year/YearPage";
 
-export const routes: RouteObject[] = [
+const screens: RouteObject[] = [
   { path: "/comecar", element: <StartPage />, errorElement: <ErrorPage /> },
   {
     element: <Shell />,
@@ -26,3 +26,12 @@ export const routes: RouteObject[] = [
   },
   { path: "*", element: <Navigate to="/" replace /> },
 ];
+
+const FromTheTop = () => (
+  <>
+    <Outlet />
+    <ScrollRestoration />
+  </>
+);
+
+export const routes: RouteObject[] = [{ element: <FromTheTop />, children: screens }];

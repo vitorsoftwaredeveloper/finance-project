@@ -24,6 +24,7 @@ const fill = (label: string | RegExp, value: string) => fireEvent.change(screen.
 const dialog = () => within(screen.getByRole("dialog"));
 
 beforeAll(() => {
+  window.scrollTo = vi.fn();
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -184,4 +185,14 @@ it("tells apart the same month of two years", async () => {
   open("/ano");
   expect(await screen.findByRole("heading", { name: "janeiro e janeiro de 2028 apertam" })).toBeTruthy();
   expect(screen.getByText("10 de janeiro de 2028")).toBeTruthy();
+});
+
+it("opens each screen from the top", async () => {
+  replaceHousehold(sample());
+  open("/contas");
+  await screen.findByRole("heading", { name: "Contas" });
+  vi.mocked(window.scrollTo).mockClear();
+  fireEvent.click(screen.getAllByRole("link", { name: "Ano" })[0] as HTMLElement);
+  await screen.findByRole("heading", { name: "Ano" });
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
 });
