@@ -426,6 +426,17 @@ describe("a month without the bill or income", () => {
     expect(spendingByCategory(household, january)).toEqual([]);
   });
 
+  it("leaves nothing behind when it stops repeating", () => {
+    const household = skipped(start(), "Luz");
+    const stopped = removeFrom(named(household, january, "Luz"))(household);
+    expect(stopped.items.map(({ name }) => name)).toEqual(["Salário"]);
+  });
+
+  it("shows the next year of a yearly bill", () => {
+    const household = skipped(build(item("IPVA", 900, 10, { kind: "yearly", monthNumber: 1 })), "IPVA");
+    expect(yearlyBillsFrom(household, january).map(({ month }) => month)).toEqual(["2028-01"]);
+  });
+
   it("goes back to the usual amount when unmarked", () => {
     const household = skipped(start(), "Luz");
     const restored = settle(named(household, january, "Luz"), null)(household);

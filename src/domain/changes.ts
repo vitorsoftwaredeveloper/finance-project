@@ -11,7 +11,7 @@ import {
   withAmountFrom,
 } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, occurrencesIn } from "./occurrences";
+import { type Occurrence, isSkipped, occurrencesIn } from "./occurrences";
 
 export type Change = (household: Household) => Household;
 
@@ -92,7 +92,9 @@ const keepAsSingle =
   };
 
 const keepAllAsSingles = (occurrences: Occurrence[], household: Household) =>
-  occurrences.reduce((current, occurrence) => keepAsSingle(occurrence)(current), household);
+  occurrences
+    .filter((occurrence) => !isSkipped(occurrence))
+    .reduce((current, occurrence) => keepAsSingle(occurrence)(current), household);
 
 export const editOccurrence =
   ({ item, key, month, cents: before, settledOn }: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>

@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { Fragment, useState } from "react";
 import { type Month, dayAndMonth, monthName, monthOf, monthTitle, shortMonthName } from "../../domain/calendar";
 import { type Cents, formatMoney } from "../../domain/money";
-import { billsIn } from "../../domain/occurrences";
+import { billsIn, isSkipped } from "../../domain/occurrences";
 import { type YearMonth, yearAhead } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
@@ -62,6 +62,7 @@ export function YearPage() {
   const thisYear = currentMonth.slice(0, 4);
   const unusual = year
     .flatMap(({ month }) => billsIn(household, month))
+    .filter((bill) => !isSkipped(bill))
     .filter(({ item }) => item.schedule.kind === "yearly" || item.schedule.kind === "once");
 
   const longName = (month: Month) => (month.startsWith(thisYear) ? monthName(month) : monthTitle(month));
@@ -119,7 +120,7 @@ export function YearPage() {
                           <MonthDetails
                             entry={entry}
                             special={billsIn(household, month)
-                              .filter(({ item }) => item.schedule.kind !== "monthly")
+                              .filter((bill) => bill.item.schedule.kind !== "monthly" && !isSkipped(bill))
                               .map(({ key, item, cents }) => ({ key, name: item.name, cents }))}
                           />
                         </td>
