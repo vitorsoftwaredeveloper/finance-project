@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addItem, contribute, editOccurrence, removeFrom, rescheduleItem, saveExpense, saveGoal, settle } from "./changes";
-import { type CategoryId, type Household, type Schedule, newHousehold } from "./household";
+import { addItem, contribute, editOccurrence, removeFrom, rescheduleItem, saveExpense, saveGoal, saveGoalStartedWith, settle } from "./changes";
+import { type CategoryId, type Goal, type Household, type Schedule, newHousehold } from "./household";
 import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "./occurrences";
 import {
   costOfLiving,
@@ -102,7 +102,7 @@ describe("month", () => {
     const goal = household.goals.find(({ id }) => id === "viagem");
     if (!goal) throw new Error("goal missing");
     const saved = contribute(goal, "2027-01-20", 50_000)(pay("Salário")(household));
-    expect(monthResult(saved, january)).toMatchObject({ spent: 261_500, saved: 458_500 });
+    expect(monthResult(saved, january)).toMatchObject({ spent: 261_500, saved: 458_500, left: 408_500 });
   });
 
   it("stops asking for a goal that is already complete", () => {
@@ -342,4 +342,39 @@ it("takes overdue bills out of what should be left", () => {
 it("lists a yearly bill whose first date is more than a year away", () => {
   const household = build(item("Seguro", 100, 5, { kind: "yearly", monthNumber: 2 }, { startMonth: "2027-03" }));
   expect(yearlyBillsFrom(household, january).map(({ month }) => month)).toEqual(["2028-02"]);
+});
+
+describe("investments", () => {
+  const treasury: Goal = {
+    id: "tesouro",
+    name: "Tesouro Direto",
+    target: { kind: "open" },
+    monthly: [{ from: january, cents: 50_000 }],
+    contributions: [],
+  };
+
+  it("weigh on every month without a final target", () => {
+    const before = build();
+    const household = saveGoalStartedWith(treasury, 9_000_000)(before);
+    expect(monthPlan(household, "2028-01").goals).toBe(50_000);
+    expect(monthPlan(household, january).needed - monthPlan(before, january).needed).toBe(50_000);
+  });
+
+  it("do not change the safety reserve", () => {
+    const before = build();
+    expect(costOfLiving(saveGoal(treasury)(before), january)).toBe(costOfLiving(before, january));
+  });
+
+  it("keep what was already invested out of the month", () => {
+    const household = saveGoalStartedWith(treasury, 9_000_000)(build());
+    expect(household.goals.at(-1)?.contributions).toMatchObject([{ date: "2026-12-31", cents: 9_000_000 }]);
+    expect(monthResult(household, january)).toMatchObject({ contributed: 0, left: 0 });
+    expect(yearAhead(household, "2027-02")[0]?.opening).toBe(0);
+  });
+
+  it("leave the available money without becoming spending", () => {
+    const household = contribute(treasury, "2027-01-10", 50_000)(build());
+    expect(monthResult(household, january)).toMatchObject({ spent: 0, contributed: 50_000, saved: 0, left: -50_000 });
+    expect(spendingByCategory(household, january)).toEqual([]);
+  });
 });

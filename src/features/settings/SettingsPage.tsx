@@ -118,7 +118,7 @@ export function SettingsPage() {
       {open === "erasing" && (
         <Dialog title="Apagar tudo?" onClose={close}>
           <DialogForm submitLabel="Apagar tudo" onSubmit={() => replaceHousehold(null)}>
-            <p>Contas, gastos e sonhos somem deste aparelho. Sem uma cópia, não dá para recuperar.</p>
+            <p>Contas, gastos, sonhos e investimentos somem deste aparelho. Sem uma cópia, não dá para recuperar.</p>
           </DialogForm>
         </Dialog>
       )}

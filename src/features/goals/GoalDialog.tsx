@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { type Month, shortDate } from "../../domain/calendar";
-import { removeGoal, saveGoal } from "../../domain/changes";
+import { removeGoal, saveGoal, saveGoalStartedWith } from "../../domain/changes";
 import { type Goal, amountIn, newId, withAmountFrom } from "../../domain/household";
 import { type Cents, formatMoney } from "../../domain/money";
 import { change } from "../../store/householdStore";
@@ -9,27 +9,37 @@ import { Button } from "../../ui/Button";
 import { Dialog, DialogForm } from "../../ui/Dialog";
 import { InputField, MoneyField } from "../../ui/fields";
 
-type GoalDialogProps = { goal: Goal | null; month: Month; onClose: () => void };
+const wording = {
+  dream: { title: "Novo sonho", placeholder: "Viagem", monthly: "Guardar por mês", list: "Já guardado" },
+  investment: { title: "Novo investimento", placeholder: "Tesouro Direto", monthly: "Investir por mês", list: "Já investido" },
+};
 
-export function GoalDialog({ goal, month, onClose }: GoalDialogProps) {
+export type GoalKind = keyof typeof wording;
+
+type GoalDialogProps = { goal: Goal | null; kind: GoalKind; month: Month; onClose: () => void };
+
+export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
   const [name, setName] = useState(goal?.name ?? "");
-  const [target, setTarget] = useState<Goal["target"] | null>(goal?.target ?? null);
+  const [target, setTarget] = useState<Goal["target"] | null>(
+    goal?.target ?? (kind === "investment" ? { kind: "open" } : null),
+  );
   const [monthly, setMonthly] = useState<Cents | null>(goal ? amountIn(goal.monthly, month) : null);
   const [contributions, setContributions] = useState(goal?.contributions ?? []);
-  const automatic = target?.kind === "reserve";
+  const [startedWith, setStartedWith] = useState<Cents | null>(null);
+  const isNew = !goal?.contributions.length;
+  const reserve = target?.kind === "reserve";
+  const text = wording[kind];
 
   function submit() {
     if (!target) return;
-    change(
-      saveGoal({
-        id: goal?.id ?? newId(),
-        name: name.trim(),
-        target,
-        monthly: withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0),
-        contributions,
-      }),
-      `${name.trim()}: salvo`,
-    );
+    const edited: Goal = {
+      id: goal?.id ?? newId(),
+      name: name.trim(),
+      target,
+      monthly: withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0),
+      contributions,
+    };
+    change(startedWith ? saveGoalStartedWith(edited, startedWith) : saveGoal(edited), `${edited.name}: salvo`);
     onClose();
   }
 
@@ -39,32 +49,33 @@ export function GoalDialog({ goal, month, onClose }: GoalDialogProps) {
   }
 
   return (
-    <Dialog title={goal ? goal.name : "Novo sonho"} onClose={onClose}>
+    <Dialog title={goal ? goal.name : text.title} onClose={onClose}>
       <DialogForm
         submitLabel="Salvar"
         onSubmit={submit}
         extra={
           goal &&
-          !automatic && (
+          !reserve && (
             <Button tone="danger" onClick={() => remove(goal)}>
               Apagar
             </Button>
           )
         }
       >
-        <InputField label="Nome" value={name} onChange={setName} placeholder="Viagem" required pattern=".*\S.*" maxLength={80} />
-        {!automatic && (
+        <InputField label="Nome" value={name} onChange={setName} placeholder={text.placeholder} required pattern=".*\S.*" maxLength={80} />
+        {kind === "dream" && !reserve && (
           <MoneyField
             label="Quanto custa"
-            cents={target?.cents ?? null}
+            cents={target?.kind === "amount" ? target.cents : null}
             onChange={(cents) => setTarget(cents === null ? null : { kind: "amount", cents })}
             required
           />
         )}
-        <MoneyField label="Guardar por mês" cents={monthly} onChange={setMonthly} />
+        <MoneyField label={text.monthly} cents={monthly} onChange={setMonthly} />
+        {isNew && <MoneyField label="Já tenho" cents={startedWith} onChange={setStartedWith} />}
         {contributions.length > 0 && (
           <section>
-            <h3 className="font-semibold">Já guardado</h3>
+            <h3 className="font-semibold">{text.list}</h3>
             <ul>
               {contributions.map(({ id, date, cents }) => (
                 <li key={id} className="flex items-center justify-between border-b border-line last:border-0">

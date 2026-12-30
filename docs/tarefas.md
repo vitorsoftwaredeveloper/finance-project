@@ -26,6 +26,8 @@ Valores guardados em centavos inteiros.
 - **Início:** nada conta antes de janeiro de 2027. Quem começa antes já abre em janeiro.
 - **Semanas do mês:** quatro blocos, como na planilha: dias 1 a 8, 9 a 15, 16 a 22 e 23 ao fim.
 - **Custo de vida mensal:** (sonhos + fixas + semanada × 4 + sazonais do ano ÷ 12) + margem. A margem começa em 20% e pode mudar.
+- **Investimentos:** ficam junto dos sonhos, sem meta final. O valor por mês entra no que o mês precisa, mas não no custo de vida nem na reserva. O que já estava investido não desconta do mês.
+- **Sobraram, no Resumo:** entradas recebidas − gastos − guardado e investido.
 - **Reserva de segurança:** 3 × custo de vida. O número de meses pode mudar.
 - **Preciso este mês:** fixas + sazonais que vencem no mês + parcelas do mês + semanada × 4 + sonhos. A margem aparece separada.
 - **Falta pagar:** contas do mês ainda não marcadas como pagas. As de meses anteriores aparecem à parte, só no mês atual, e não entram na soma.

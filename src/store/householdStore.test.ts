@@ -91,3 +91,9 @@ it("warns when the browser refuses to save", async () => {
   expect(result.current.problem).toBe("notSaved");
   refuse.mockRestore();
 });
+
+it("opens copies saved by the first version", () => {
+  const household = sample();
+  const text = JSON.stringify({ app: "meu-mes", version: 1, savedOn: "2027-01-01", household });
+  expect(parse(text)).toEqual({ ok: true, household, savedOn: "2027-01-01" });
+});

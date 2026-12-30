@@ -58,6 +58,7 @@ const goal = z.object({
   target: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("amount"), cents }),
     z.object({ kind: z.literal("reserve") }),
+    z.object({ kind: z.literal("open") }),
   ]),
   monthly: amountHistory,
   contributions: z.array(z.object({ id: z.string().min(1), date: day, cents })),
@@ -83,6 +84,8 @@ export type Expense = z.infer<typeof expense>;
 export type Goal = z.infer<typeof goal>;
 export type CategoryId = (typeof categoryIds)[number];
 export type AmountHistory = z.infer<typeof amountHistory>;
+
+export const isInvestment = ({ target }: Goal) => target.kind === "open";
 
 export const newId = () => crypto.randomUUID();
 

@@ -1,4 +1,4 @@
-import { type Day, type Month, addMonths } from "./calendar";
+import { type Day, type Month, addMonths, dayIn, monthOf } from "./calendar";
 import {
   type CategoryId,
   type Expense,
@@ -184,6 +184,13 @@ export const removeExpense =
 export const saveGoal =
   (goal: Goal): Change =>
   (household) => ({ ...household, goals: upsert(household.goals, goal) });
+
+export const saveGoalStartedWith =
+  (goal: Goal, cents: Cents): Change =>
+  (household) => {
+    const monthBefore = addMonths(monthOf(household.startedOn), -1);
+    return contribute(goal, dayIn(monthBefore, 31), cents)(household);
+  };
 
 export const removeGoal =
   (id: string): Change =>

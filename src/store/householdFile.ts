@@ -3,10 +3,11 @@ import type { Day } from "../domain/calendar";
 import { type Household, householdSchema } from "../domain/household";
 
 const appId = "meu-mes";
-const version = 1;
+const version = 2;
+const readableVersions = [1, version];
 
 const envelope = z.object({ app: z.literal(appId), version: z.int(), savedOn: z.iso.date() });
-const currentFile = envelope.extend({ version: z.literal(version), household: householdSchema });
+const currentFile = envelope.extend({ version: z.literal(readableVersions), household: householdSchema });
 
 export type FileProblem = "unreadable" | "newer";
 export type ParsedFile =
