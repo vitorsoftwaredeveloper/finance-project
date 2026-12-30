@@ -16,6 +16,7 @@ import { Page } from "../../ui/Page";
 import { ButtonRow } from "../../ui/Row";
 import { Stepper } from "../../ui/Stepper";
 import { Tabs } from "../../ui/Tabs";
+import { DamagedCopy } from "./DamagedCopy";
 import { OpenBackup } from "./OpenBackup";
 import { OpeningBalanceDialog } from "./OpeningBalanceDialog";
 
@@ -106,6 +107,7 @@ export function SettingsPage() {
             </p>
             <Button onClick={() => void backup()}>Salvar cópia</Button>
             <OpenBackup label="Abrir cópia" />
+            <DamagedCopy />
             <p className="text-soft">Quem abrir o arquivo consegue ler os dados.</p>
             <Button tone="danger" onClick={() => setOpen("erasing")}>
               Apagar tudo

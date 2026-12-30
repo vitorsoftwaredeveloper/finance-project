@@ -10,6 +10,7 @@ import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
 import { InputField, MoneyField } from "../../ui/fields";
 import { DueDayField } from "../bills/DueDayField";
+import { DamagedCopy } from "../settings/DamagedCopy";
 import { OpenBackup } from "../settings/OpenBackup";
 import { type DraftBill, SuggestionStep } from "./SuggestionStep";
 import { type Answers, buildHousehold } from "./buildHousehold";
@@ -61,14 +62,26 @@ function Welcome({ damaged, onStart }: { damaged: boolean; onStart: () => void }
       <p className="text-lg text-soft">Grátis e sem cadastro. Seus dados ficam só neste aparelho.</p>
       {damaged && (
         <p role="alert" className="font-semibold text-tomato">
-          Não consegui ler os dados deste aparelho. Abra a sua última cópia.
+          Não consegui ler os dados deste aparelho. Abra a sua última cópia. Sem cópia, salve os dados danificados: talvez dê para recuperar.
         </p>
       )}
       <div className="grid gap-3">
         <Button onClick={onStart}>Começar</Button>
         <OpenBackup label="Já tenho uma cópia" />
+        <DamagedCopy />
       </div>
     </>
+  );
+}
+
+function OutdatedApp() {
+  return (
+    <main className="mx-auto grid min-h-dvh w-full max-w-lg content-start gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 sm:pt-16">
+      <title>Atualizar · Meu Mês</title>
+      <h1 className="text-3xl font-bold">Atualize o Meu Mês</h1>
+      <p>Seus dados estão salvos, mas foram gravados por uma versão mais nova do que esta.</p>
+      <Button onClick={() => window.location.reload()}>Atualizar</Button>
+    </main>
   );
 }
 
@@ -85,6 +98,7 @@ export function StartPage() {
     else writeDraft(answers);
   }, [household, answers]);
   if (household) return <Navigate to="/" replace />;
+  if (problem === "newer") return <OutdatedApp />;
 
   const answer = (changes: Partial<Answers>) => setAnswers((current) => ({ ...current, ...changes }));
 

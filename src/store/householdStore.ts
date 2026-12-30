@@ -11,7 +11,7 @@ type Notice = { id: number; message: string; undo: () => void };
 
 type State = {
   household: Household | null;
-  problem: "notSaved" | "damaged" | null;
+  problem: "notSaved" | "damaged" | "newer" | null;
   notice: Notice | null;
 };
 
@@ -21,10 +21,19 @@ function readStorage(): Pick<State, "household" | "problem"> {
     if (!text) return { household: null, problem: null };
     const file = parse(text);
     if (file.ok) return { household: file.household, problem: null };
+    if (file.problem === "newer") return { household: null, problem: "newer" };
     localStorage.setItem(damagedKey, text);
     return { household: null, problem: "damaged" };
   } catch {
     return { household: null, problem: "notSaved" };
+  }
+}
+
+export function readDamaged(): string | null {
+  try {
+    return localStorage.getItem(damagedKey);
+  } catch {
+    return null;
   }
 }
 

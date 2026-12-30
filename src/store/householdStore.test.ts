@@ -80,6 +80,16 @@ it("sets damaged data aside instead of losing it", async () => {
   expect(localStorage.getItem("meu-mes:danificado")).toBe("{ broken");
 });
 
+it("leaves data from a newer version untouched", async () => {
+  const text = JSON.stringify({ app: "meu-mes", version: 99, savedOn: "2027-01-01" });
+  localStorage.setItem("meu-mes", text);
+  const { useStore } = await openApp();
+  const { renderHook } = await import("@testing-library/react");
+  expect(renderHook(() => useStore()).result.current.problem).toBe("newer");
+  expect(localStorage.getItem("meu-mes")).toBe(text);
+  expect(localStorage.getItem("meu-mes:danificado")).toBeNull();
+});
+
 it("erases damaged data together with everything else", async () => {
   localStorage.setItem("meu-mes", "{ broken");
   const { eraseEverything, replaceHousehold } = await openApp();
