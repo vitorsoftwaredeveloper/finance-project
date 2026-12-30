@@ -42,6 +42,8 @@
   --on-green: #ffffff;
   --mint: #e2eee6;
   --track: #cddcd3;
+  --coin: #e8f1ec;
+  --coin-rim: #dce9e1;
   --sun: #ffd25e;
   --tomato: #b83a22;
 }
@@ -58,6 +60,8 @@
     --on-green: #10231b;
     --mint: #1f3229;
     --track: #35493f;
+    --coin: #14211b;
+    --coin-rim: #192a22;
     --sun: #6e540e;
     --tomato: #ff9a82;
   }
@@ -75,6 +79,27 @@
     font-family: var(--font-sans);
     caret-color: var(--green);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  body::before {
+    --coin-face:
+      var(--coin) 0 52%, var(--coin-rim) calc(52% + 1px) 76%, var(--coin) calc(76% + 1px) calc(100% - 1px), transparent;
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(circle 9rem at calc(100% - 1.5rem) 3rem, var(--coin-face)),
+      radial-gradient(circle 7rem at 1rem calc(100% - 11rem), var(--coin-face)),
+      radial-gradient(circle 3.5rem at 76% calc(100% - 7.5rem), var(--coin-face));
+
+    @variant wide {
+      background:
+        radial-gradient(circle 15rem at calc(100% - 3rem) 4rem, var(--coin-face)),
+        radial-gradient(circle 11rem at 22rem calc(100% - 3rem), var(--coin-face)),
+        radial-gradient(circle 5rem at 72% calc(100% - 6rem), var(--coin-face));
+    }
   }
 
   h1,
