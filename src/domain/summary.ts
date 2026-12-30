@@ -47,7 +47,7 @@ export function goalTarget(household: Household, { target }: Goal, month: Month)
     case "reserve":
       return costOfLiving(household, month) * household.reserveMonths;
     case "open":
-      return null;
+      return target.cents ?? null;
   }
 }
 

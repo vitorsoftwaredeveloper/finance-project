@@ -360,6 +360,14 @@ describe("investments", () => {
     expect(monthPlan(household, january).needed - monthPlan(before, january).needed).toBe(50_000);
   });
 
+  it("stop weighing on the month once the optional target is reached", () => {
+    const withTarget: Goal = { ...treasury, target: { kind: "open", cents: 120_000 } };
+    const household = saveGoalStartedWith(withTarget, 90_000)(build());
+    expect(goalTarget(household, withTarget, january)).toBe(120_000);
+    expect(monthPlan(household, january).goals).toBe(30_000);
+    expect(monthPlan(saveGoalStartedWith(withTarget, 120_000)(build()), january).goals).toBe(0);
+  });
+
   it("do not change the safety reserve", () => {
     const before = build();
     expect(costOfLiving(saveGoal(treasury)(before), january)).toBe(costOfLiving(before, january));

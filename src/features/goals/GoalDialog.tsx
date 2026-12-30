@@ -71,6 +71,13 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
             required
           />
         )}
+        {target?.kind === "open" && (
+          <MoneyField
+            label="Quero chegar a (opcional)"
+            cents={target.cents ?? null}
+            onChange={(cents) => setTarget(cents ? { kind: "open", cents } : { kind: "open" })}
+          />
+        )}
         <MoneyField label={text.monthly} cents={monthly} onChange={setMonthly} />
         {isEmpty && <MoneyField label="Já tenho" cents={startedWith} onChange={setStartedWith} />}
         {contributions.length > 0 && (

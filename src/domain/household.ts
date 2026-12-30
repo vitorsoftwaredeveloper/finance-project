@@ -58,7 +58,7 @@ const goal = z.object({
   target: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("amount"), cents }),
     z.object({ kind: z.literal("reserve") }),
-    z.object({ kind: z.literal("open") }),
+    z.object({ kind: z.literal("open"), cents: cents.optional() }),
   ]),
   monthly: amountHistory,
   contributions: z.array(z.object({ id: z.string().min(1), date: day, cents })),
