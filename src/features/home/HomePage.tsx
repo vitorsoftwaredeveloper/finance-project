@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { dayNumber, daysBetween, monthName, monthOf, today as currentDay, weekdayName } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
-import { type Occurrence, unpaidBillsUntil } from "../../domain/occurrences";
+import { type Occurrence, unpaidBillsBefore, unpaidBillsIn } from "../../domain/occurrences";
 import { goalTarget, monthProgress, savedInGoal, weekSummary } from "../../domain/summary";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
@@ -22,7 +22,8 @@ export function HomePage() {
   const month = monthOf(today);
   const { needed, covered } = monthProgress(household, month);
   const week = weekSummary(household, today);
-  const unpaid = unpaidBillsUntil(household, month);
+  const unpaid = unpaidBillsIn(household, month);
+  const upcoming = [...unpaidBillsBefore(household, month), ...unpaid];
   const missing = unpaid.reduce((total, { cents }) => total + cents, 0);
   const daysWithoutBackup = daysBetween(household.lastBackupOn ?? household.startedOn, today);
   const name = monthName(month);
@@ -87,11 +88,11 @@ export function HomePage() {
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">Próximas contas</h2>
               <Link to="/contas" className="-mr-2 flex min-h-12 items-center px-2 font-semibold text-green underline underline-offset-4">
-                {unpaid.length === 0 ? "Adicionar" : "Ver todas"}
+                {upcoming.length === 0 ? "Adicionar" : "Ver todas"}
               </Link>
             </div>
             <ul>
-              {unpaid.slice(0, nextBillsShown).map((occurrence) => (
+              {upcoming.slice(0, nextBillsShown).map((occurrence) => (
                 <OccurrenceRow key={occurrence.key} occurrence={occurrence} today={today} onOpen={setEditing} />
               ))}
             </ul>

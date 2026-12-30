@@ -28,7 +28,7 @@ Valores guardados em centavos inteiros.
 - **Custo de vida mensal:** (sonhos + fixas + semanada × 4 + sazonais do ano ÷ 12) + margem. A margem começa em 20% e pode mudar.
 - **Reserva de segurança:** 3 × custo de vida. O número de meses pode mudar.
 - **Preciso este mês:** fixas + sazonais que vencem no mês + parcelas do mês + semanada × 4 + sonhos. A margem aparece separada.
-- **Falta pagar:** contas do mês ainda não marcadas como pagas.
+- **Falta pagar:** contas do mês ainda não marcadas como pagas. As de meses anteriores aparecem à parte, só no mês atual, e não entram na soma.
 - **Posso gastar esta semana:** semanada − gastos do dia a dia lançados no bloco atual.
 - **Economia do mês:** entradas recebidas − tudo que saiu, sem contar o que foi guardado para sonhos como gasto.
 - **Saldo do ano:** o saldo final de cada mês abre o mês seguinte.

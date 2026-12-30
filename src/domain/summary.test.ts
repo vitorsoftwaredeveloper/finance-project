@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addItem, contribute, editOccurrence, removeFrom, rescheduleItem, saveExpense, saveGoal, settle } from "./changes";
 import { type CategoryId, type Household, type Schedule, newHousehold } from "./household";
-import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsUntil, yearlyBillsFrom } from "./occurrences";
+import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "./occurrences";
 import {
   costOfLiving,
   goalTarget,
@@ -195,9 +195,11 @@ describe("recurring items", () => {
     expect(removeFrom(named(household, january, "Engano"))(household).items).toEqual([]);
   });
 
-  it("keeps unpaid bills from earlier months on the list", () => {
-    const names = unpaidBillsUntil(build(item("Água", 90, 10)), "2027-02").map(({ month }) => month);
-    expect(names).toEqual(["2027-01", "2027-02"]);
+  it("keeps unpaid bills from earlier months apart from the month", () => {
+    const household = build(item("Água", 90, 10));
+    expect(unpaidBillsIn(household, "2027-02").map(({ month }) => month)).toEqual(["2027-02"]);
+    expect(unpaidBillsBefore(household, "2027-02").map(({ month }) => month)).toEqual(["2027-01"]);
+    expect(unpaidBillsBefore(household, january)).toEqual([]);
   });
 });
 

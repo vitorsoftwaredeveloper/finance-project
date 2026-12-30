@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { addMonths, monthOf, today as currentDay } from "../../domain/calendar";
 import type { PlannedItem, Schedule } from "../../domain/household";
-import { type Occurrence, billsIn, incomesIn, unpaidBillsUntil, yearlyBillsFrom } from "../../domain/occurrences";
+import { type Occurrence, billsIn, incomesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "../../domain/occurrences";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
@@ -22,12 +22,13 @@ export function BillsPage() {
   const [adding, setAdding] = useState<NewItem | null>(null);
   const [editing, setEditing] = useState<Occurrence | null>(null);
 
-  const unpaid = unpaidBillsUntil(household, month);
+  const unpaid = unpaidBillsIn(household, month);
   const incomes = incomesIn(household, month);
   const groups = [
-    { title: "Atrasadas", entries: unpaid.filter(({ due }) => due < today) },
-    { title: "A pagar", entries: unpaid.filter(({ due }) => due >= today) },
-    { title: "Pagas", entries: billsIn(household, month).filter(({ settledOn }) => settledOn) },
+    { title: "De meses anteriores", late: true, entries: month === currentMonth ? unpaidBillsBefore(household, month) : [] },
+    { title: "Atrasadas", late: true, entries: unpaid.filter(({ due }) => due < today) },
+    { title: "A pagar", late: false, entries: unpaid.filter(({ due }) => due >= today) },
+    { title: "Pagas", late: false, entries: billsIn(household, month).filter(({ settledOn }) => settledOn) },
   ].filter(({ entries }) => entries.length > 0);
 
   return (
@@ -45,12 +46,12 @@ export function BillsPage() {
       <div className="two-columns">
         <div className="grid gap-6">
           <div>
-            <p className="font-semibold">{groups.length > 0 && unpaid.length === 0 ? "Tudo pago" : "Falta pagar"}</p>
+            <p className="font-semibold">{groups.length > 0 && groups.every(({ title }) => title === "Pagas") ? "Tudo pago" : "Falta pagar"}</p>
             <BigAmount cents={unpaid.reduce((total, { cents }) => total + cents, 0)} />
           </div>
-          {groups.map(({ title, entries }) => (
+          {groups.map(({ title, late, entries }) => (
             <section key={title}>
-              <h2 className={`font-bold ${title === "Atrasadas" ? "text-tomato" : "text-green"}`}>{title}</h2>
+              <h2 className={`font-bold ${late ? "text-tomato" : "text-green"}`}>{title}</h2>
               <ul>
                 {entries.map((occurrence) => (
                   <OccurrenceRow key={occurrence.key} occurrence={occurrence} today={today} onOpen={setEditing} />
