@@ -26,7 +26,7 @@ export function WithdrawDialog({ goal, onClose }: WithdrawDialogProps) {
     <Dialog title={goal.name} onClose={onClose}>
       <DialogForm submitLabel={text.submit} onSubmit={submit}>
         <MoneyField label={text.question} cents={cents} onChange={setCents} size="hero" required max={available} autoFocus />
-        <p className="text-soft">O dinheiro volta para o saldo do mês. Se já gastou, lance também em Gastei.</p>
+        <p className="text-soft">O dinheiro volta para o saldo do mês. Se já gastou, lance também o gasto.</p>
       </DialogForm>
     </Dialog>
   );
