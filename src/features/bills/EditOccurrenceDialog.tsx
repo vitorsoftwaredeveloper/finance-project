@@ -27,6 +27,8 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   const rescheduled = repetition !== initialRepetition;
   const asksScope = !rescheduled && item.schedule.kind !== "once" && cents !== occurrence.cents;
 
+  const keepsPayment = occurrence.settledOn !== null && item.schedule.kind !== "once";
+
   function submit() {
     const schedule = toSchedule(repetition);
     if (cents === null || schedule === null) return;
@@ -46,7 +48,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
   }
 
   function remove() {
-    change(removeFrom(occurrence), `${item.name}: apagada`);
+    change(removeFrom(occurrence), `${item.name}: ${keepsPayment ? "não repete mais" : "apagada"}`);
     onClose();
   }
 
@@ -57,7 +59,7 @@ export function EditOccurrenceDialog({ occurrence, onClose }: EditOccurrenceDial
         onSubmit={submit}
         extra={
           <Button tone="danger" onClick={remove}>
-            Apagar
+            {keepsPayment ? "Parar de repetir" : "Apagar"}
           </Button>
         }
       >

@@ -6,11 +6,12 @@ import {
   type Household,
   type PlannedItem,
   type Schedule,
+  amountIn,
   newId,
   withAmountFrom,
 } from "./household";
 import type { Cents } from "./money";
-import type { Occurrence } from "./occurrences";
+import { type Occurrence, occurrencesIn } from "./occurrences";
 
 export type Change = (household: Household) => Household;
 
@@ -55,16 +56,62 @@ export type OccurrenceEdit = {
   scope: "thisMonth" | "fromNowOn";
 };
 
-export const editOccurrence =
-  (occurrence: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>
+type Records = Household["records"];
+
+const recordKey = ({ id }: PlannedItem, month: Month) => `${month}/${id}`;
+
+const recordsWithout = (records: Records, item: PlannedItem, drop: (month: Month, settled: boolean) => boolean) =>
+  Object.fromEntries(
+    Object.entries(records).filter(([key, { settledOn }]) => {
+      const month = key.slice(0, 7);
+      return key !== recordKey(item, month) || !drop(month, settledOn !== null);
+    }),
+  );
+
+const settledOccurrences = (household: Household, item: PlannedItem) =>
+  Object.keys(household.records)
+    .map((key) => key.slice(0, 7))
+    .filter((month) => household.records[recordKey(item, month)]?.settledOn)
+    .flatMap((month) => occurrencesIn({ ...household, items: [item] }, month));
+
+const keepAsSingle =
+  ({ item, month, cents, settledOn }: Occurrence): Change =>
   (household) => {
-    const { item, key, month, settledOn } = occurrence;
-    const amounts =
-      scope === "fromNowOn" ? withAmountFrom(item.amounts, month, cents) : item.amounts;
+    const single: PlannedItem = {
+      ...item,
+      id: newId(),
+      schedule: { kind: "once" },
+      startMonth: month,
+      endMonth: null,
+      amounts: [{ from: month, cents }],
+    };
     return {
       ...household,
-      items: upsert(household.items, { ...item, ...details, amounts }),
-      records: { ...household.records, [key]: { cents, settledOn } },
+      items: [...household.items, single],
+      records: { ...household.records, [recordKey(single, month)]: { cents: null, settledOn } },
+    };
+  };
+
+const keepAllAsSingles = (occurrences: Occurrence[], household: Household) =>
+  occurrences.reduce((current, occurrence) => keepAsSingle(occurrence)(current), household);
+
+export const editOccurrence =
+  ({ item, key, month, cents: before, settledOn }: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>
+  (household) => {
+    const edited = { ...item, ...details };
+    if (cents === before) return { ...household, items: upsert(household.items, edited) };
+    if (scope === "thisMonth") {
+      return {
+        ...household,
+        items: upsert(household.items, edited),
+        records: { ...household.records, [key]: { cents, settledOn } },
+      };
+    }
+    const records = recordsWithout(household.records, item, (each, settled) => each >= month && !settled);
+    return {
+      ...household,
+      items: upsert(household.items, { ...edited, amounts: withAmountFrom(item.amounts, month, cents) }),
+      records: settledOn ? { ...records, [key]: { cents, settledOn } } : records,
     };
   };
 
@@ -75,38 +122,55 @@ type Reschedule = Omit<OccurrenceEdit, "scope"> & {
 };
 
 export const rescheduleItem =
-  ({ item, key, settledOn }: Occurrence, { cents, validFrom, ...details }: Reschedule): Change =>
-  (household) => ({
-    ...household,
-    items: upsert(household.items, {
-      ...item,
-      ...details,
-      amounts: withAmountFrom(item.amounts, validFrom, cents),
-    }),
-    records: { ...household.records, [key]: { cents: null, settledOn } },
-  });
+  (occurrence: Occurrence, { cents, validFrom, ...details }: Reschedule): Change =>
+  (household) => {
+    const { item, month } = occurrence;
+    const paid = settledOccurrences(household, item).map((each) => ({
+      ...each,
+      cents: each.month === month ? cents : each.cents,
+      item: { ...item, ...details },
+    }));
+    const rescheduled = { ...item, ...details, amounts: withAmountFrom(item.amounts, validFrom, cents) };
+    const keptIn = (each: Occurrence) =>
+      occurrencesIn({ ...household, items: [rescheduled] }, each.month).length > 0;
+    const next = {
+      ...household,
+      items: upsert(household.items, rescheduled),
+      records: {
+        ...recordsWithout(household.records, item, () => true),
+        ...Object.fromEntries(
+          paid.filter(keptIn).map((each) => [each.key, { cents: each.cents, settledOn: each.settledOn }]),
+        ),
+      },
+    };
+    return keepAllAsSingles(paid.filter((each) => !keptIn(each)), next);
+  };
 
 export const settle =
-  ({ key, cents }: Occurrence, settledOn: Day | null): Change =>
+  ({ item, key, month, cents }: Occurrence, settledOn: Day | null): Change =>
   (household) => ({
     ...household,
-    records: { ...household.records, [key]: { cents, settledOn } },
+    records: {
+      ...household.records,
+      [key]: { cents: settledOn || cents !== amountIn(item.amounts, month) ? cents : null, settledOn },
+    },
   });
 
 export const removeFrom =
-  ({ item, month, settledOn }: Occurrence): Change =>
+  ({ item, month }: Occurrence): Change =>
   (household) => {
-    const endMonth = settledOn ? month : addMonths(month, -1);
-    if (endMonth >= item.startMonth) {
-      return { ...household, items: upsert(household.items, { ...item, endMonth }) };
-    }
-    return {
+    const repeats = item.schedule.kind !== "once";
+    const paidFromHere = settledOccurrences(household, item).filter((each) => repeats && each.month >= month);
+    const endMonth = addMonths(month, -1);
+    const next = {
       ...household,
-      items: without(household.items, item.id),
-      records: Object.fromEntries(
-        Object.entries(household.records).filter(([key]) => !key.endsWith(`/${item.id}`)),
-      ),
+      items:
+        endMonth >= item.startMonth
+          ? upsert(household.items, { ...item, endMonth })
+          : without(household.items, item.id),
+      records: recordsWithout(household.records, item, (each) => each >= month),
     };
+    return keepAllAsSingles(paidFromHere, next);
   };
 
 export const saveExpense =

@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { useBlocker } from "react-router";
 import { Button } from "./Button";
 
 function followVisibleArea(dialog: HTMLDialogElement) {
@@ -23,12 +24,21 @@ type DialogProps = { title: string; onClose: () => void; children: ReactNode };
 
 export function Dialog({ title, onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const edited = useRef(false);
   const titleId = useId();
+  const goingBack = useBlocker(({ historyAction }) => historyAction === "POP");
+
+  useEffect(() => {
+    if (goingBack.state !== "blocked") return;
+    goingBack.reset();
+    onClose();
+  }, [goingBack, onClose]);
 
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     const stopFollowing = followVisibleArea(dialog);
     return () => {
       stopFollowing();
@@ -44,7 +54,12 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         event.preventDefault();
         onClose();
       }}
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onInput={() => {
+        edited.current = true;
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !edited.current) onClose();
+      }}
       className="sheet flex-col overflow-hidden rounded-t-2xl bg-surface text-ink open:flex sm:rounded-2xl"
     >
       <header className="flex items-center justify-between gap-3 py-2 pr-2 pl-5">

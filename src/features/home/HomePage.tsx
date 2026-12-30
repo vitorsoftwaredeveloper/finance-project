@@ -1,10 +1,11 @@
 import { ChevronRight, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { dayNumber, daysBetween, monthName, monthOf, today as currentDay, weekdayName } from "../../domain/calendar";
+import { dayNumber, daysBetween, monthName, monthOf, weekdayName } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
 import { type Occurrence, unpaidBillsBefore, unpaidBillsIn } from "../../domain/occurrences";
 import { goalTarget, monthProgress, savedInGoal, weekSummary } from "../../domain/summary";
+import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
 import { Page } from "../../ui/Page";
@@ -18,9 +19,9 @@ const nextBillsShown = 4;
 export function HomePage() {
   const household = useHousehold();
   const [editing, setEditing] = useState<Occurrence | null>(null);
-  const today = currentDay();
+  const today = useToday();
   const month = monthOf(today);
-  const { needed, covered } = monthProgress(household, month);
+  const { needed, covered, used } = monthProgress(household, month);
   const week = weekSummary(household, today);
   const unpaid = unpaidBillsIn(household, month);
   const upcoming = [...unpaidBillsBefore(household, month), ...unpaid];
@@ -51,7 +52,7 @@ export function HomePage() {
             <BigAmount cents={needed} size={3} />
             <Ribbon size="large" label="Pago ou gasto" value={covered} total={needed} />
             <p>
-              <span className="amount font-semibold">{formatMoney(covered)}</span> pagos ou gastos
+              <span className="amount font-semibold">{formatMoney(used)}</span> pagos ou gastos
             </p>
           </section>
 

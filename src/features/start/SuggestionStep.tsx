@@ -45,10 +45,10 @@ export function SuggestionStep({ bills, onChange, createCustom }: SuggestionStep
               <div className="grid grid-cols-[3fr_2fr] items-end gap-3 px-4 pb-4">
                 {custom && (
                   <div className="col-span-2">
-                    <InputField label="Nome" value={name} onChange={(value) => update(id, { name: value })} maxLength={80} />
+                    <InputField label="Nome" value={name} onChange={(value) => update(id, { name: value })} required pattern=".*\S.*" maxLength={80} />
                   </div>
                 )}
-                <MoneyField label="Valor" cents={cents} onChange={(value) => update(id, { cents: value })} />
+                <MoneyField label="Valor" cents={cents} onChange={(value) => update(id, { cents: value })} required />
                 <DueDayField label="Dia" value={dueDay} onChange={(value) => update(id, { dueDay: value })} />
                 {schedule.kind === "yearly" && (
                   <div className="col-span-2">

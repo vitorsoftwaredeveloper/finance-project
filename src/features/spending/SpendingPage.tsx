@@ -1,8 +1,9 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { addMonths, dayNumber, monthName, monthOf, today } from "../../domain/calendar";
+import { type Month, addMonths, dayNumber, monthName, monthOf } from "../../domain/calendar";
 import { type Cents, formatMoney } from "../../domain/money";
 import { monthPlan, monthResult, savingsHistory, spendingByCategory } from "../../domain/summary";
+import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
 import { categories } from "../../ui/categories";
@@ -22,9 +23,10 @@ function comparison(cents: Cents, previous: Cents, month: string) {
 export function SpendingPage() {
   const household = useHousehold();
   const { openExpense } = useExpenseEditor();
-  const currentMonth = monthOf(today());
+  const currentMonth = monthOf(useToday());
   const firstMonth = monthOf(household.startedOn);
-  const [month, setMonth] = useState(currentMonth);
+  const [chosenMonth, setMonth] = useState<Month | null>(null);
+  const month = chosenMonth ?? currentMonth;
 
   const { received, daily, spent, saved } = monthResult(household, month);
   const allowance = monthPlan(household, month).daily;

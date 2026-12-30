@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type Cents, formatMoneyInput, parseMoney } from "../domain/money";
 
 const inputStyle =
@@ -63,18 +63,28 @@ export function SelectField<T extends string>({ label, value, options, onChange 
   );
 }
 
+const formatHint = "Use só números, como 42,50.";
+
 type MoneyFieldProps = {
   label: string;
   cents: Cents | null;
   onChange: (cents: Cents | null) => void;
   size?: "normal" | "hero";
   required?: boolean;
+  allowZero?: boolean;
   autoFocus?: boolean;
 };
 
-export function MoneyField({ label, cents, onChange, size = "normal", ...props }: MoneyFieldProps) {
+export function MoneyField({ label, cents, onChange, size = "normal", required = false, allowZero = false, autoFocus = false }: MoneyFieldProps) {
   const [text, setText] = useState(cents === null ? "" : formatMoneyInput(cents));
+  const input = useRef<HTMLInputElement>(null);
   const invalid = text !== "" && parseMoney(text) === null;
+  const needsAmount = required && !allowZero && parseMoney(text) === 0;
+
+  useEffect(() => {
+    input.current?.setCustomValidity(invalid ? formatHint : needsAmount ? "Digite um valor maior que zero." : "");
+  }, [invalid, needsAmount]);
+
   const hero = size === "hero";
   return (
     <Field label={label}>
@@ -87,7 +97,10 @@ export function MoneyField({ label, cents, onChange, size = "normal", ...props }
           >
             <span className={hero ? "text-2xl text-soft" : "text-soft"}>R$</span>
             <input
+              ref={input}
               id={id}
+              required={required}
+              data-autofocus={autoFocus || undefined}
               inputMode="decimal"
               autoComplete="off"
               placeholder="0,00"
@@ -105,12 +118,11 @@ export function MoneyField({ label, cents, onChange, size = "normal", ...props }
               className={`amount w-full min-w-0 bg-transparent outline-none placeholder:text-soft/60 ${
                 hero ? "text-5xl font-bold" : ""
               }`}
-              {...props}
             />
           </div>
           {invalid && (
             <p id={`${id}-error`} className="text-tomato">
-              Use só números, como 42,50.
+              {formatHint}
             </p>
           )}
         </>

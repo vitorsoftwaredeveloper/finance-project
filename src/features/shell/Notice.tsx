@@ -5,7 +5,8 @@ const visibleFor = 8_000;
 
 export function Notice() {
   const { notice } = useStore();
-  const [held, setHeld] = useState(false);
+  const [heldId, setHeldId] = useState<number | null>(null);
+  const held = notice !== null && notice.id === heldId;
 
   useEffect(() => {
     if (!notice || held) return;
@@ -18,10 +19,10 @@ export function Notice() {
       {notice && (
         <div
           key={notice.id}
-          onPointerEnter={() => setHeld(true)}
-          onPointerLeave={() => setHeld(false)}
-          onFocus={() => setHeld(true)}
-          onBlur={() => setHeld(false)}
+          onPointerEnter={() => setHeldId(notice.id)}
+          onPointerLeave={() => setHeldId(null)}
+          onFocus={() => setHeldId(notice.id)}
+          onBlur={() => setHeldId(null)}
           className="notice pointer-events-auto flex max-w-full items-center gap-2 rounded-xl bg-ink pl-4 text-paper shadow-lg shadow-black/20"
         >
           <span className="min-w-0 truncate">{notice.message}</span>

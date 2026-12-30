@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { type ReactNode, useEffect, useState } from "react";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { monthOf, today } from "../../domain/calendar";
 import { type CategoryId, type Schedule, newId } from "../../domain/household";
 import { formatMoney } from "../../domain/money";
@@ -13,6 +13,7 @@ import { DueDayField } from "../bills/DueDayField";
 import { OpenBackup } from "../settings/OpenBackup";
 import { type DraftBill, SuggestionStep } from "./SuggestionStep";
 import { type Answers, buildHousehold } from "./buildHousehold";
+import { clearDraft, readDraft, writeDraft } from "./startDraft";
 
 const draft = (name: string, category: CategoryId, schedule: Schedule, custom = false): DraftBill => ({
   id: newId(),
@@ -76,8 +77,13 @@ type Step = { question: string; content: ReactNode };
 export function StartPage() {
   const { household, problem } = useStore();
   const navigate = useNavigate();
-  const [answers, setAnswers] = useState(emptyAnswers);
-  const [position, setPosition] = useState(-1);
+  const { key: visit } = useLocation();
+  const [search, setSearch] = useSearchParams();
+  const [answers, setAnswers] = useState(() => readDraft() ?? emptyAnswers());
+  useEffect(() => {
+    if (household) clearDraft();
+    else writeDraft(answers);
+  }, [household, answers]);
   if (household) return <Navigate to="/" replace />;
 
   const answer = (changes: Partial<Answers>) => setAnswers((current) => ({ ...current, ...changes }));
@@ -134,13 +140,17 @@ export function StartPage() {
       content: (
         <>
           <InputField label="Nome" value={answers.goalName} onChange={(goalName) => answer({ goalName })} placeholder="Viagem" maxLength={80} />
-          <MoneyField label="Quanto custa" cents={answers.goalTarget} onChange={(goalTarget) => answer({ goalTarget })} />
+          <MoneyField label="Quanto custa" cents={answers.goalTarget} onChange={(goalTarget) => answer({ goalTarget })} required={answers.goalName.trim() !== "" || Boolean(answers.goalMonthly)} />
           <MoneyField label="Guardar por mês" cents={answers.goalMonthly} onChange={(goalMonthly) => answer({ goalMonthly })} />
         </>
       ),
     },
   ];
 
+  const asked = Number(search.get("passo") ?? 0);
+  const position = Number.isInteger(asked) && asked >= 0 && asked <= steps.length + 1 ? asked - 1 : -1;
+  const goTo = (next: number) => setSearch(next < 0 ? {} : { passo: String(next + 1) });
+  const goBack = () => (visit === "default" ? goTo(position - 1) : void navigate(-1));
   const step = steps[position];
   const built = buildHousehold(answers, today());
   const cost = costOfLiving(built, monthOf(today()));
@@ -148,10 +158,10 @@ export function StartPage() {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-lg content-start gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 sm:pt-16">
       <title>Começar · Meu Mês</title>
-      {position < 0 && <Welcome damaged={problem === "damaged"} onStart={() => setPosition(0)} />}
+      {position < 0 && <Welcome damaged={problem === "damaged"} onStart={() => goTo(0)} />}
       {position >= 0 && (
         <div className="flex items-center justify-between">
-          <button type="button" onClick={() => setPosition(position - 1)} className="pressable -ml-2 flex min-h-12 items-center gap-2 px-2 font-semibold">
+          <button type="button" onClick={goBack} className="pressable -ml-2 flex min-h-12 items-center gap-2 px-2 font-semibold">
             <ArrowLeft aria-hidden /> Voltar
           </button>
           {step && (
@@ -167,7 +177,7 @@ export function StartPage() {
           className="grid gap-6"
           onSubmit={(event) => {
             event.preventDefault();
-            setPosition(position + 1);
+            goTo(position + 1);
           }}
         >
           <h1 className="text-3xl font-bold">{step.question}</h1>

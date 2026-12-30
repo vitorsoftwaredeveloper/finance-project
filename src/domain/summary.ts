@@ -10,7 +10,7 @@ import {
 } from "./calendar";
 import { type CategoryId, type Expense, type Goal, type Household, amountIn } from "./household";
 import type { Cents } from "./money";
-import { type Occurrence, billsIn, incomesIn } from "./occurrences";
+import { type Occurrence, billsIn, incomesIn, unpaidBillsBefore } from "./occurrences";
 
 const sum = (entries: { cents: Cents }[]) =>
   entries.reduce((total, { cents }) => total + cents, 0);
@@ -82,7 +82,7 @@ export function monthProgress(household: Household, month: Month) {
     result.paidBills +
     Math.min(result.daily, plan.daily) +
     Math.min(result.contributed, plan.goals);
-  return { needed: plan.needed, covered };
+  return { needed: plan.needed, covered, used: result.spent + result.contributed };
 }
 
 export function weekSummary(household: Household, day: Day) {
@@ -122,6 +122,7 @@ export function spendingByCategory(household: Household, month: Month): Category
 export type YearMonth = {
   month: Month;
   opening: Cents;
+  overdue: Cents;
   income: Cents;
   needed: Cents;
   closing: Cents;
@@ -143,10 +144,12 @@ export function yearAhead(household: Household, currentMonth: Month): YearMonth[
   return monthsFrom(currentMonth, yearLength).map((month) => {
     const plan = monthPlan(household, month);
     const opening = balance;
-    balance += plan.income - plan.needed;
+    const overdue = month === currentMonth ? sum(unpaidBillsBefore(household, month)) : 0;
+    balance += plan.income - plan.needed - overdue;
     return {
       month,
       opening,
+      overdue,
       income: plan.income,
       needed: plan.needed,
       closing: balance,

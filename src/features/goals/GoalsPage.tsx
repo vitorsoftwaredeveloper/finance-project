@@ -1,9 +1,10 @@
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { monthOf, today } from "../../domain/calendar";
+import { monthOf } from "../../domain/calendar";
 import type { Goal } from "../../domain/household";
 import { formatMoney } from "../../domain/money";
 import { goalTarget, savedInGoal } from "../../domain/summary";
+import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
@@ -14,7 +15,7 @@ import { GoalDialog } from "./GoalDialog";
 
 export function GoalsPage() {
   const household = useHousehold();
-  const month = monthOf(today());
+  const month = monthOf(useToday());
   const [editing, setEditing] = useState<{ goal: Goal | null } | null>(null);
   const [contributingTo, setContributingTo] = useState<Goal | null>(null);
 

@@ -60,9 +60,10 @@ export const billsIn = (household: Household, month: Month) =>
   occurrencesIn(household, month).filter(({ item }) => item.direction === "out");
 
 export const yearlyBillsFrom = (household: Household, month: Month) =>
-  monthsFrom(month, 12)
+  monthsFrom(month, 24)
     .flatMap((each) => billsIn(household, each))
-    .filter(({ item }) => item.schedule.kind === "yearly");
+    .filter(({ item }) => item.schedule.kind === "yearly")
+    .filter(({ item }, index, all) => all.findIndex((each) => each.item.id === item.id) === index);
 
 export const incomesIn = (household: Household, month: Month) =>
   occurrencesIn(household, month).filter(({ item }) => item.direction === "in");

@@ -1,8 +1,9 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { addMonths, monthOf, today as currentDay } from "../../domain/calendar";
+import { type Month, addMonths, monthOf } from "../../domain/calendar";
 import type { PlannedItem, Schedule } from "../../domain/household";
 import { type Occurrence, billsIn, incomesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "../../domain/occurrences";
+import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
@@ -16,9 +17,10 @@ type NewItem = { direction: PlannedItem["direction"]; repeats: Schedule["kind"] 
 
 export function BillsPage() {
   const household = useHousehold();
-  const today = currentDay();
+  const today = useToday();
   const currentMonth = monthOf(today);
-  const [month, setMonth] = useState(currentMonth);
+  const [chosenMonth, setMonth] = useState<Month | null>(null);
+  const month = chosenMonth ?? currentMonth;
   const [adding, setAdding] = useState<NewItem | null>(null);
   const [editing, setEditing] = useState<Occurrence | null>(null);
 

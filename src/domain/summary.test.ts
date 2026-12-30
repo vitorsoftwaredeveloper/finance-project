@@ -89,12 +89,12 @@ describe("month", () => {
   });
 
   it("counts only paid and spent money as progress", () => {
-    expect(monthProgress(family(), january)).toEqual({ needed: 579_000, covered: 261_500 });
+    expect(monthProgress(family(), january)).toEqual({ needed: 579_000, covered: 261_500, used: 261_500 });
   });
 
   it("does not let overspending cover unpaid bills", () => {
     const household = build(item("Aluguel", 1000, 5), spend(5000, "2027-01-05"));
-    expect(monthProgress(household, january)).toEqual({ needed: 280_000, covered: 180_000 });
+    expect(monthProgress(household, january)).toEqual({ needed: 280_000, covered: 180_000, used: 500_000 });
   });
 
   it("treats goal contributions as savings, not spending", () => {
@@ -236,7 +236,7 @@ describe("spending and year", () => {
     expect(year).toHaveLength(13);
     year.slice(1).forEach((each, index) => {
       expect(each.opening).toBe(year[index]?.closing);
-      expect(each.closing).toBe(each.opening + each.income - each.needed);
+      expect(each.closing).toBe(each.opening + each.income - each.needed - each.overdue);
     });
   });
 
@@ -281,4 +281,65 @@ describe("changing how often a bill repeats", () => {
     const fixed = reschedule({ kind: "yearly", monthNumber: 1 }, 250_000);
     expect(named(fixed, january, "IPVA").cents).toBe(250_000);
   });
+});
+
+describe("payments already made", () => {
+  const paidIn = (household: Household, month: string) => monthResult(household, month).paidBills;
+  const clube = (...paidMonths: string[]) => build(item("Clube", 180, 5), ...paidMonths.map((month) => pay("Clube", month)));
+
+  it("survive the removal of an earlier unpaid month", () => {
+    const household = clube("2027-02");
+    const removed = removeFrom(named(household, january, "Clube"))(household);
+    expect(paidIn(removed, "2027-02")).toBe(18_000);
+    expect(billsIn(removed, january)).toEqual([]);
+    expect(billsIn(removed, "2027-03")).toEqual([]);
+  });
+
+  it("survive a new repetition", () => {
+    const household = clube(january, "2027-02");
+    const yearly = rescheduleItem(named(household, "2027-03", "Clube"), {
+      name: "Clube",
+      category: "lazer",
+      dueDay: 5,
+      cents: 20_000,
+      schedule: { kind: "yearly", monthNumber: 2 },
+      startMonth: january,
+      validFrom: "2027-03",
+    })(household);
+    expect([january, "2027-02", "2027-03"].map((month) => paidIn(yearly, month))).toEqual([18_000, 18_000, 0]);
+    expect(named(yearly, "2028-02", "Clube").cents).toBe(20_000);
+  });
+
+  it("can be deleted once they no longer repeat", () => {
+    const household = clube(january);
+    const stopped = removeFrom(named(household, january, "Clube"))(household);
+    expect(paidIn(stopped, january)).toBe(18_000);
+    const deleted = removeFrom(named(stopped, january, "Clube"))(stopped);
+    expect(deleted.items).toEqual([]);
+    expect(deleted.records).toEqual({});
+  });
+});
+
+describe("a new amount from a month on", () => {
+  const change = { name: "Luz", category: "casa" as const, dueDay: 15 };
+
+  it("reaches months that were only renamed or unmarked", () => {
+    const start = build(item("Luz", 180, 15), pay("Luz", "2027-03"));
+    const unmarked = settle(named(start, "2027-03", "Luz"), null)(start);
+    const renamed = editOccurrence(named(unmarked, "2027-02", "Luz"), { ...change, cents: 18_000, scope: "thisMonth" })(unmarked);
+    const raised = editOccurrence(named(renamed, january, "Luz"), { ...change, cents: 20_000, scope: "fromNowOn" })(renamed);
+    expect([january, "2027-02", "2027-03"].map((month) => named(raised, month, "Luz").cents)).toEqual([20_000, 20_000, 20_000]);
+  });
+});
+
+it("takes overdue bills out of what should be left", () => {
+  const household = build(item("Aluguel", 1000, 5), item("Salário", 3000, 1, undefined, { direction: "in" }), pay("Salário"));
+  const [february, march] = yearAhead(household, "2027-02");
+  expect(february).toMatchObject({ opening: 300_000, overdue: 100_000, closing: 300_000 + 300_000 - 280_000 - 100_000 });
+  expect(march?.overdue).toBe(0);
+});
+
+it("lists a yearly bill whose first date is more than a year away", () => {
+  const household = build(item("Seguro", 100, 5, { kind: "yearly", monthNumber: 2 }, { startMonth: "2027-03" }));
+  expect(yearlyBillsFrom(household, january).map(({ month }) => month)).toEqual(["2028-02"]);
 });

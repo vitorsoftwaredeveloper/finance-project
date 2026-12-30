@@ -38,6 +38,7 @@ function writeStorage(household: Household | null): State["problem"] {
   }
 }
 
+let lastNoticeId = 0;
 let state: State = { ...readStorage(), notice: null };
 const listeners = new Set<() => void>();
 
@@ -62,7 +63,7 @@ export function replaceHousehold(household: Household | null, message?: string) 
     problem: writeStorage(household),
     notice: message
       ? {
-          id: (state.notice?.id ?? 0) + 1,
+          id: ++lastNoticeId,
           message,
           undo: () => replaceHousehold(previous),
         }

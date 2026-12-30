@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { clockDay, dayAndMonth, monthOf, shortDate, today } from "../../domain/calendar";
 import { type Change, setPreferences, setWeekly } from "../../domain/changes";
-import { amountIn } from "../../domain/household";
+import { type Household, amountIn } from "../../domain/household";
 import type { Cents } from "../../domain/money";
 import { saveBackup } from "../../store/backup";
 import { change, replaceHousehold, useHousehold } from "../../store/householdStore";
@@ -18,20 +18,14 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
   </section>
 );
 
-export function SettingsPage() {
-  const household = useHousehold();
+const planOf = ({ weekly, openingCents, marginPercent, reserveMonths }: Household) => [weekly, openingCents, marginPercent, reserveMonths];
+
+function PlanForm({ household }: { household: Household }) {
   const month = monthOf(today());
   const [weekly, setWeeklyCents] = useState<Cents | null>(amountIn(household.weekly, month));
   const [opening, setOpening] = useState<Cents | null>(household.openingCents);
   const [margin, setMargin] = useState(String(household.marginPercent));
   const [reserve, setReserve] = useState(String(household.reserveMonths));
-  const [erasing, setErasing] = useState(false);
-
-  async function backup() {
-    const savedOn = clockDay();
-    const copy: Change = setPreferences({ lastBackupOn: savedOn });
-    if (await saveBackup(copy(household), savedOn)) change(copy);
-  }
 
   function savePlan() {
     if (weekly === null || opening === null) return;
@@ -42,6 +36,37 @@ export function SettingsPage() {
         reserveMonths: Number(reserve),
       })(setWeekly(month, weekly)(current));
     change(apply, "Ajustes salvos");
+  }
+
+  return (
+    <form
+      className="grid gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        savePlan();
+      }}
+    >
+      <MoneyField label="Para gastar por semana" cents={weekly} onChange={setWeeklyCents} required allowZero />
+      <MoneyField label={`Quanto tinha no banco em ${dayAndMonth(household.startedOn)}?`} cents={opening} onChange={setOpening} required allowZero />
+      <div className="grid gap-5 sm:grid-cols-2 sm:items-end sm:gap-3">
+        <InputField label="Folga para imprevistos (%)" type="number" inputMode="numeric" min={0} max={100} required value={margin} onChange={setMargin} />
+        <InputField label="Reserva (meses)" type="number" inputMode="numeric" min={1} max={24} required value={reserve} onChange={setReserve} />
+      </div>
+      <Button type="submit" className="sm:justify-self-start">
+        Salvar ajustes
+      </Button>
+    </form>
+  );
+}
+
+export function SettingsPage() {
+  const household = useHousehold();
+  const [erasing, setErasing] = useState(false);
+
+  async function backup() {
+    const savedOn = clockDay();
+    const copy: Change = setPreferences({ lastBackupOn: savedOn });
+    if (await saveBackup(copy(household), savedOn)) change(copy);
   }
 
   return (
@@ -59,23 +84,7 @@ export function SettingsPage() {
       </Section>
 
       <Section title="Planejamento">
-        <form
-          className="grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            savePlan();
-          }}
-        >
-          <MoneyField label="Para gastar por semana" cents={weekly} onChange={setWeeklyCents} required />
-          <MoneyField label={`Quanto tinha no banco em ${dayAndMonth(household.startedOn)}?`} cents={opening} onChange={setOpening} required />
-          <div className="grid gap-5 sm:grid-cols-2 sm:items-end sm:gap-3">
-            <InputField label="Folga para imprevistos (%)" type="number" inputMode="numeric" min={0} max={100} required value={margin} onChange={setMargin} />
-            <InputField label="Reserva (meses)" type="number" inputMode="numeric" min={1} max={24} required value={reserve} onChange={setReserve} />
-          </div>
-          <Button type="submit" className="sm:justify-self-start">
-            Salvar ajustes
-          </Button>
-        </form>
+        <PlanForm key={JSON.stringify(planOf(household))} household={household} />
       </Section>
 
       <Section title="Recomeçar">

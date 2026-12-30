@@ -1,8 +1,9 @@
 import { ChevronDown, TriangleAlert } from "lucide-react";
-import { monthName, monthOf, monthTitle, today } from "../../domain/calendar";
+import { monthName, monthOf, monthTitle } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
 import { billsIn } from "../../domain/occurrences";
 import { type YearMonth, yearAhead } from "../../domain/summary";
+import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { Page } from "../../ui/Page";
 
@@ -20,7 +21,7 @@ function headline(year: YearMonth[]) {
 
 export function YearPage() {
   const household = useHousehold();
-  const year = yearAhead(household, monthOf(today()));
+  const year = yearAhead(household, monthOf(useToday()));
   const scale = Math.max(1, ...year.flatMap(({ income, needed }) => [income, needed]));
   const hasIncome = year.some(({ income }) => income > 0);
 
@@ -38,7 +39,7 @@ export function YearPage() {
         </span>
       </div>
       <ol className="border-t border-line">
-        {year.map(({ month, opening, income, needed, closing, outlook }) => {
+        {year.map(({ month, opening, overdue, income, needed, closing, outlook }) => {
           const label = outlookLabels[outlook];
           const tight = outlook === "tight";
           const special = billsIn(household, month).filter(({ item }) => item.schedule.kind !== "monthly");
@@ -67,6 +68,12 @@ export function YearPage() {
                   <dd className="amount text-right">{formatMoney(opening)}</dd>
                   <dt className="text-soft">Entra</dt>
                   <dd className="amount text-right">{formatMoney(income)}</dd>
+                  {overdue > 0 && (
+                    <>
+                      <dt className="text-soft">Contas atrasadas</dt>
+                      <dd className="amount text-right">{formatMoney(-overdue)}</dd>
+                    </>
+                  )}
                   <dt className="text-soft">Precisa</dt>
                   <dd className="amount text-right">{formatMoney(-needed)}</dd>
                   {special.map(({ key, item, cents }) => (

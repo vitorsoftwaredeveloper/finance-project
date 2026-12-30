@@ -4,13 +4,15 @@ import { serialize } from "./householdFile";
 
 const prefersSharing = () => window.matchMedia("(pointer: coarse)").matches;
 
+const downloadGrace = 60_000;
+
 function download(file: File) {
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = file.name;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), downloadGrace);
 }
 
 export async function saveBackup(household: Household, savedOn: Day): Promise<boolean> {

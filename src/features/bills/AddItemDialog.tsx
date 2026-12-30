@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Month } from "../../domain/calendar";
+import { type Month, monthOf, today } from "../../domain/calendar";
 import { addItem } from "../../domain/changes";
 import type { CategoryId, PlannedItem } from "../../domain/household";
 import type { Cents } from "../../domain/money";
@@ -24,6 +24,7 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
   const [dueDay, setDueDay] = useState("5");
   const [repetition, setRepetition] = useState(() => newRepetition(repeats, month));
   const [category, setCategory] = useState<CategoryId>("casa");
+  const currentMonth = monthOf(today());
   const text = wording[direction];
 
   function submit() {
@@ -37,7 +38,7 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
         cents,
         dueDay: Number(dueDay),
         schedule,
-        startMonth: startMonthOf(repetition, month, month),
+        startMonth: startMonthOf(repetition, month, repetition.kind === "yearly" && currentMonth < month ? currentMonth : month),
       }),
       `${name.trim()}: adicionada`,
     );

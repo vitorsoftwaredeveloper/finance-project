@@ -85,7 +85,7 @@ export function Shell() {
           {beforeExpense.map((each) => (
             <TabLink key={each.to} {...each} />
           ))}
-          <button type="button" onClick={startExpense} aria-label="Lançar gasto" className="pressable grid min-h-16 content-center justify-items-center gap-0.5 text-sm font-bold text-green">
+          <button type="button" onClick={startExpense} aria-label="Gastei: lançar gasto" className="pressable grid min-h-16 content-center justify-items-center gap-0.5 text-sm font-bold text-green">
             <span className="grid h-8 w-12 place-items-center rounded-full bg-green text-on-green">
               <Plus aria-hidden strokeWidth={2.5} />
             </span>
