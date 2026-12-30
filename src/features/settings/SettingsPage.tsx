@@ -7,6 +7,7 @@ import { costOfLiving, monthPlan } from "../../domain/summary";
 import { saveBackup } from "../../store/backup";
 import { useToday } from "../../store/clock";
 import { change, replaceHousehold, useHousehold } from "../../store/householdStore";
+import { type Theme, chooseTheme, themes, useTheme } from "../../store/theme";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -14,17 +15,22 @@ import { Dialog, DialogForm } from "../../ui/Dialog";
 import { Page } from "../../ui/Page";
 import { ButtonRow } from "../../ui/Row";
 import { Stepper } from "../../ui/Stepper";
+import { Tabs } from "../../ui/Tabs";
 import { OpenBackup } from "./OpenBackup";
 import { OpeningBalanceDialog } from "./OpeningBalanceDialog";
 
 const weeklyStep = 1_000;
 const marginStep = 5;
 
+const themeLabels: Record<Theme, string> = { auto: "Automático", light: "Claro", dark: "Escuro" };
+const themeOptions = themes.map((value) => ({ value, label: themeLabels[value] }));
+
 const parseWhole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : null);
 const adjust = (apply: Change) => change(apply, "Ajustes salvos");
 
 export function SettingsPage() {
   const household = useHousehold();
+  const theme = useTheme();
   const month = monthOf(useToday());
   const [open, setOpen] = useState<"opening" | "erasing" | null>(null);
   const close = () => setOpen(null);
@@ -88,6 +94,10 @@ export function SettingsPage() {
           <ul>
             <ButtonRow title={openingTitle} value={formatMoney(household.openingCents)} onClick={() => setOpen("opening")} />
           </ul>
+          <section className="grid gap-3">
+            <h2 className="text-lg font-bold">Aparência</h2>
+            <Tabs label="Aparência" value={theme} options={themeOptions} onChange={chooseTheme} />
+          </section>
           <section className="grid gap-3">
             <h2 className="text-lg font-bold">Seus dados</h2>
             <p>

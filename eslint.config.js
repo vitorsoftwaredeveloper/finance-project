@@ -7,4 +7,5 @@ export default tseslint.config(
   js.configs.recommended,
   tseslint.configs.strict,
   reactHooks.configs.flat.recommended,
+  { files: ["public/*.js"], languageOptions: { globals: { window: "readonly" } } },
 );

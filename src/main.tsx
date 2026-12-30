@@ -9,6 +9,7 @@ import { Shell } from "./features/shell/Shell";
 import { SpendingPage } from "./features/spending/SpendingPage";
 import { StartPage } from "./features/start/StartPage";
 import { YearPage } from "./features/year/YearPage";
+import "./store/theme";
 import "./styles.css";
 
 const router = createBrowserRouter([

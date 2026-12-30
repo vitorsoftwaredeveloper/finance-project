@@ -1,6 +1,18 @@
 @import "tailwindcss";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
+@custom-variant dark {
+  &:where([data-theme="dark"]) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme="light"])) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   --color-paper: var(--paper);
@@ -20,7 +32,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: #f3f7f4;
   --surface: #ffffff;
   --ink: #16241f;
@@ -34,8 +46,9 @@
   --tomato: #b83a22;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root {
+  @variant dark {
+    color-scheme: dark;
     --paper: #101a16;
     --surface: #18251f;
     --ink: #eaf2ed;
