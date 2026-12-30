@@ -2,6 +2,8 @@ import { z } from "zod";
 import { type Day, type Month, monthOf } from "./calendar";
 import { type Cents, maxCents } from "./money";
 
+z.config({ jitless: true });
+
 const day = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const cents = z.int().min(0).max(maxCents);
