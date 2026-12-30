@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { addItem, saveExpense } from "../domain/changes";
-import { newHousehold } from "../domain/household";
+import { newHousehold, saveExpense } from "../domain/household";
+import { addItem } from "../domain/itemChanges";
 import { parse, serialize } from "./householdFile";
 
 const sample = () =>
@@ -10,8 +10,9 @@ const sample = () =>
       direction: "out",
       category: "casa",
       dueDay: 15,
-      schedule: { kind: "monthly" },
-      startMonth: "2027-01",
+      repetition: { kind: "monthly" },
+      month: "2027-01",
+      currentMonth: "2027-01",
       cents: 18_000,
     })(newHousehold("2027-01-02", 45_000)),
   );
@@ -112,8 +113,20 @@ it("warns when the browser refuses to save", async () => {
 
 it.each([1, 2, 3, 4])("opens copies saved by version %i", (version) => {
   const household = sample();
-  const text = JSON.stringify({ app: "meu-mes", version, savedOn: "2027-01-01", household });
-  expect(parse(text)).toEqual({ ok: true, household, savedOn: "2027-01-01" });
+  const [reserve] = household.goals;
+  const [bill] = household.items;
+  const installments = { kind: "installments", count: 10 };
+  const old = {
+    ...household,
+    goals: [{ ...reserve, withdrawals: undefined, closed: undefined }],
+    items: [{ ...bill, schedule: installments }],
+  };
+  const text = JSON.stringify({ app: "meu-mes", version, savedOn: "2027-01-01", household: old });
+  expect(parse(text)).toEqual({
+    ok: true,
+    household: { ...household, items: [{ ...bill, schedule: { ...installments, first: 1 } }] },
+    savedOn: "2027-01-01",
+  });
 });
 
 it("keeps an overdrawn opening balance in the copy", () => {

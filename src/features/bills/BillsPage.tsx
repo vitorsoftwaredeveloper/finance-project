@@ -2,9 +2,10 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { type Month, addMonths, monthOf } from "../../domain/calendar";
-import type { PlannedItem, Schedule } from "../../domain/household";
-import { type Occurrence, billsIn, incomesIn, pendingIncomesBefore, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "../../domain/occurrences";
-import { formatMoney } from "../../domain/money";
+import { type PlannedItem, type Schedule, firstMonth } from "../../domain/household";
+import { type Occurrence, billsIn, incomesIn, isPending, pendingBefore, yearlyBillsFrom } from "../../domain/occurrences";
+import { formatMoney, totalCents } from "../../domain/money";
+import { asksForIncomes } from "../../paths";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
@@ -25,8 +26,7 @@ const views: { value: View; label: string }[] = [
   { value: "income", label: "Entradas" },
 ];
 
-const totalOf = (entries: Occurrence[]) => entries.reduce((total, { cents }) => total + cents, 0);
-const isSettled = ({ settledOn }: Occurrence) => settledOn !== null;
+const isSettled = (occurrence: Occurrence) => !isPending(occurrence);
 const count = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
 
 export function BillsPage() {
@@ -36,27 +36,24 @@ export function BillsPage() {
   const [chosenMonth, setMonth] = useState<Month | null>(null);
   const month = chosenMonth ?? currentMonth;
   const [search] = useSearchParams();
-  const [view, setView] = useState<View>(search.get("ver") === "entradas" ? "income" : "unpaid");
+  const [view, setView] = useState<View>(asksForIncomes(search) ? "income" : "unpaid");
   const [adding, setAdding] = useState<NewItem | null>(null);
   const [editing, setEditing] = useState<Occurrence | null>(null);
 
   const bills = billsIn(household, month);
+  const incomes = incomesIn(household, month);
   const entries = {
-    unpaid: unpaidBillsIn(household, month),
+    unpaid: bills.filter(isPending),
     paid: bills.filter(isSettled),
-    income: incomesIn(household, month),
+    income: incomes,
   };
   const shown = entries[view];
-  const pendingBefore = {
-    unpaid: unpaidBillsBefore,
-    paid: () => [],
-    income: pendingIncomesBefore,
-  };
-  const fromBefore = month === currentMonth ? pendingBefore[view](household, month) : [];
+  const fromBefore =
+    month === currentMonth && view !== "paid" ? pendingBefore(household, view === "income" ? "in" : "out", month) : [];
   const captions = {
     unpaid: bills.length > 0 && shown.length === 0 ? "Tudo pago" : count(shown.length, "conta a pagar", "contas a pagar"),
     paid: count(shown.length, "conta paga", "contas pagas"),
-    income: `${formatMoney(totalOf(entries.income.filter(isSettled)))} já entraram`,
+    income: `${formatMoney(totalCents(incomes.filter(isSettled)))} já entraram`,
   };
 
   const list = (occurrences: Occurrence[]) => (
@@ -73,7 +70,7 @@ export function BillsPage() {
       aside={
         <MonthPicker
           month={month}
-          min={monthOf(household.startedOn)}
+          min={firstMonth(household)}
           max={addMonths(currentMonth, 12)}
           onChange={setMonth}
         />
@@ -83,14 +80,14 @@ export function BillsPage() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <Tabs label="Mostrar" value={view} options={views} onChange={setView} />
           <div>
-            <BigAmount cents={totalOf(shown)} size={2.75} />
+            <BigAmount cents={totalCents(shown)} size={2.75} />
             <p className="text-soft">{captions[view]}</p>
           </div>
           {shown.length > 0 && list(shown)}
           {fromBefore.length > 0 && (
             <section>
               <h2 className="flex flex-wrap justify-between gap-x-3 font-bold text-tomato">
-                De meses anteriores <span className="amount">{formatMoney(totalOf(fromBefore))}</span>
+                De meses anteriores <span className="amount">{formatMoney(totalCents(fromBefore))}</span>
               </h2>
               {list(fromBefore)}
             </section>

@@ -1,8 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import { Fragment, useState } from "react";
-import { type Month, dayAndMonthFrom, monthName, monthNameFrom, monthOf, monthTitle, shortMonthName } from "../../domain/calendar";
+import { type Month, dayAndMonthFrom, monthName, monthNameFrom, monthOf, monthTitle, sameYear, shortMonthName } from "../../domain/calendar";
 import { type Cents, formatMoney } from "../../domain/money";
-import { billsIn, isSkipped } from "../../domain/occurrences";
+import { chargedBillsIn } from "../../domain/occurrences";
 import { type YearMonth, yearAhead } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
@@ -59,14 +59,12 @@ export function YearPage() {
   const [open, setOpen] = useState<Month | null>(null);
   const year = yearAhead(household, currentMonth);
   const hasIncome = year.some(({ income }) => income > 0);
-  const thisYear = currentMonth.slice(0, 4);
   const unusual = year
-    .flatMap(({ month }) => billsIn(household, month))
-    .filter((bill) => !isSkipped(bill))
+    .flatMap(({ month }) => chargedBillsIn(household, month))
     .filter(({ item }) => item.schedule.kind === "yearly" || item.schedule.kind === "once");
 
-  const longName = (month: Month) => (month.startsWith(thisYear) ? monthName(month) : monthTitle(month));
-  const shortName = (month: Month) => `${shortMonthName(month)}${month.startsWith(thisYear) ? "" : `/${month.slice(2, 4)}`}`;
+  const longName = (month: Month) => (sameYear(month, currentMonth) ? monthName(month) : monthTitle(month));
+  const shortName = (month: Month) => `${shortMonthName(month)}${sameYear(month, currentMonth) ? "" : `/${month.slice(2, 4)}`}`;
   const amountCell = "amount whitespace-normal wrap-anywhere border-t border-line py-1 pl-2 text-right";
 
   return (
@@ -119,8 +117,8 @@ export function YearPage() {
                         <td colSpan={4} className="pb-4">
                           <MonthDetails
                             entry={entry}
-                            special={billsIn(household, month)
-                              .filter((bill) => bill.item.schedule.kind !== "monthly" && !isSkipped(bill))
+                            special={chargedBillsIn(household, month)
+                              .filter(({ item }) => item.schedule.kind !== "monthly")
                               .map(({ key, item, cents }) => ({ key, name: item.name, cents }))}
                           />
                         </td>

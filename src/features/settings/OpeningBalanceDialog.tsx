@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { setPreferences } from "../../domain/changes";
+import { setPreferences } from "../../domain/household";
 import type { Cents } from "../../domain/money";
 import { change } from "../../store/householdStore";
 import { Dialog, DialogForm } from "../../ui/Dialog";

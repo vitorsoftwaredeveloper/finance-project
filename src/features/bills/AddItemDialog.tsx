@@ -1,22 +1,17 @@
 import { useState } from "react";
 import { type Month, monthOf, today } from "../../domain/calendar";
-import { addItem } from "../../domain/changes";
+import { addItem } from "../../domain/itemChanges";
 import type { CategoryId, PlannedItem } from "../../domain/household";
 import type { Cents } from "../../domain/money";
 import { change } from "../../store/householdStore";
 import { billCategoryOptions } from "../../ui/categories";
 import { Dialog, DialogForm } from "../../ui/Dialog";
-import { InputField, MoneyField, SelectField } from "../../ui/fields";
-import { DueDayField } from "./DueDayField";
+import { DayField, MoneyField, NameField, SelectField } from "../../ui/fields";
 import { RepetitionFields } from "./RepetitionFields";
-import { type Repetition, newRepetition, planOf } from "./repetition";
+import { type RepetitionDraft, newRepetition, toRepetition } from "./repetitionDraft";
+import { wording } from "./wording";
 
-const wording = {
-  in: { title: "Nova entrada", placeholder: "Salário", day: "Dia em que entra", submit: "Adicionar entrada" },
-  out: { title: "Nova conta", placeholder: "Luz", day: "Dia do vencimento", submit: "Adicionar conta" },
-};
-
-type AddItemDialogProps = { direction: PlannedItem["direction"]; month: Month; repeats: Repetition["kind"]; onClose: () => void };
+type AddItemDialogProps = { direction: PlannedItem["direction"]; month: Month; repeats: RepetitionDraft["kind"]; onClose: () => void };
 
 export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDialogProps) {
   const [name, setName] = useState("");
@@ -24,13 +19,11 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
   const [dueDay, setDueDay] = useState("5");
   const [repetition, setRepetition] = useState(() => newRepetition(repeats, month));
   const [category, setCategory] = useState<CategoryId>("casa");
-  const currentMonth = monthOf(today());
-  const text = wording[direction];
+  const text = wording[direction].add;
 
   function submit() {
-    const dated = repetition.kind === "yearly" || repetition.kind === "installments";
-    const plan = planOf(repetition, month, dated && currentMonth < month ? currentMonth : month);
-    if (cents === null || plan === null) return;
+    const chosen = toRepetition(repetition);
+    if (cents === null || chosen === null) return;
     change(
       addItem({
         name: name.trim(),
@@ -38,7 +31,9 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
         category,
         cents,
         dueDay: Number(dueDay),
-        ...plan,
+        repetition: chosen,
+        month,
+        currentMonth: monthOf(today()),
       }),
       `${name.trim()}: adicionada`,
     );
@@ -48,10 +43,10 @@ export function AddItemDialog({ direction, month, repeats, onClose }: AddItemDia
   return (
     <Dialog title={text.title} onClose={onClose}>
       <DialogForm submitLabel={text.submit} onSubmit={submit}>
-        <InputField label="Nome" value={name} onChange={setName} placeholder={text.placeholder} required pattern=".*\S.*" maxLength={80} />
+        <NameField value={name} onChange={setName} placeholder={text.placeholder} />
         <div className="grid grid-cols-[3fr_2fr] items-end gap-3">
           <MoneyField label="Valor" cents={cents} onChange={setCents} required />
-          <DueDayField label="Dia" description={text.day} value={dueDay} onChange={setDueDay} />
+          <DayField label="Dia" description={text.day} value={dueDay} onChange={setDueDay} />
         </div>
         <RepetitionFields direction={direction} value={repetition} onChange={setRepetition} />
         {direction === "out" && (

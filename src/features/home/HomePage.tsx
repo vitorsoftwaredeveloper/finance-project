@@ -2,12 +2,14 @@ import { ChevronRight, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { type Day, dayNumber, daysBetween, monthName, monthOf } from "../../domain/calendar";
-import { openGoals } from "../../domain/household";
-import { formatMoney } from "../../domain/money";
-import { type Occurrence, pendingIncomesBefore, pendingIncomesIn, unpaidBillsBefore, unpaidBillsIn } from "../../domain/occurrences";
-import { monthProgress, savedInGoal, weekSummary } from "../../domain/summary";
+import { openGoals, savedInGoal } from "../../domain/goals";
+import { formatMoney, totalCents } from "../../domain/money";
+import { type Occurrence, isLate, pendingBefore, pendingIn } from "../../domain/occurrences";
+import { monthProgress, weekSummary } from "../../domain/summary";
+import { incomesPath, paths } from "../../paths";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
+import { Amount } from "../../ui/Amount";
 import { BigAmount } from "../../ui/BigAmount";
 import { Card } from "../../ui/Card";
 import { Page } from "../../ui/Page";
@@ -44,16 +46,15 @@ export function HomePage() {
     { label: "Dia a dia", cents: plan.daily },
     { label: "Investimentos", cents: plan.goals },
   ].filter(({ cents }) => cents > 0);
-  const unpaid = unpaidBillsIn(household, month);
-  const fromBefore = unpaidBillsBefore(household, month);
+  const unpaid = pendingIn(household, "out", month);
+  const fromBefore = pendingBefore(household, "out", month);
   const upcoming = [...fromBefore, ...unpaid];
-  const late = unpaid.filter(({ due }) => due < today).length;
+  const late = unpaid.filter((bill) => isLate(bill, today)).length;
   const lateIncomes = [
-    ...pendingIncomesBefore(household, month),
-    ...pendingIncomesIn(household, month).filter(({ due }) => due < today),
+    ...pendingBefore(household, "in", month),
+    ...pendingIn(household, "in", month).filter((income) => isLate(income, today)),
   ];
-  const lateIncome = lateIncomes.reduce((total, { cents }) => total + cents, 0);
-  const missing = unpaid.reduce((total, { cents }) => total + cents, 0);
+  const missing = totalCents(unpaid);
   const overdue = lateText(late, fromBefore.length);
   const saved = openGoals(household).reduce((total, goal) => total + savedInGoal(goal), 0);
   const daysWithoutBackup = daysBetween(household.lastBackupOn ?? household.startedOn, today);
@@ -63,13 +64,13 @@ export function HomePage() {
     <Page
       title={name.charAt(0).toUpperCase() + name.slice(1)}
       aside={
-        <Link to="/ajustes" aria-label="Ajustes" className="pressable -mr-2 grid size-12 place-items-center rounded-full wide:hidden">
+        <Link to={paths.settings} aria-label="Ajustes" className="pressable -mr-2 grid size-12 place-items-center rounded-full wide:hidden">
           <Settings aria-hidden />
         </Link>
       }
     >
       {daysWithoutBackup > daysUntilReminder && (
-        <Link to="/ajustes" className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-sun px-4 py-2 font-semibold text-ink">
+        <Link to={paths.settings} className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-sun px-4 py-2 font-semibold text-ink">
           Salve uma cópia dos seus dados
           <ChevronRight aria-hidden className="shrink-0" />
         </Link>
@@ -84,8 +85,8 @@ export function HomePage() {
               <>
                 <Ribbon label="Contas pagas" value={plan.bills - missing} total={plan.bills} />
                 <p className="text-soft">
-                  <span className="amount font-semibold text-ink">{formatMoney(plan.bills - missing)}</span> já pagos de{" "}
-                  <span className="amount">{formatMoney(plan.bills)}</span>
+                  <Amount cents={plan.bills - missing} strong /> já pagos de{" "}
+                  <Amount cents={plan.bills} />
                 </p>
               </>
             ) : (
@@ -96,17 +97,17 @@ export function HomePage() {
           <ul>
             {lateIncomes.length > 0 && (
               <LinkRow
-                to="/contas?ver=entradas"
+                to={incomesPath}
                 title={lateIncomes.length === 1 ? "1 entrada sem marcar" : `${lateIncomes.length} entradas sem marcar`}
                 detail="Já entrou? Marque para acertar o saldo"
-                value={formatMoney(lateIncome)}
+                value={formatMoney(totalCents(lateIncomes))}
               />
             )}
             {week.allowance === 0 ? (
-              <LinkRow to="/ajustes" title="Posso gastar na semana" value="Definir valor" />
+              <LinkRow to={paths.settings} title="Posso gastar na semana" value="Definir valor" />
             ) : (
               <LinkRow
-                to="/gastos"
+                to={paths.spending}
                 title={`Posso gastar ${until(week.end, today)}`}
                 detail={
                   week.left < 0 ? (
@@ -132,14 +133,14 @@ export function HomePage() {
                 ))}
               </dl>
             </ExpandableRow>
-            <LinkRow to="/investimentos" title="Investimentos" detail={`${formatMoney(contributed)} investidos este mês`} value={formatMoney(saved)} />
+            <LinkRow to={paths.goals} title="Investimentos" detail={`${formatMoney(contributed)} investidos este mês`} value={formatMoney(saved)} />
           </ul>
         </div>
 
         <section>
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold">Próximas contas</h2>
-            <Link to="/contas" className={`${textLink} -mr-2 px-2`}>
+            <Link to={paths.bills} className={`${textLink} -mr-2 px-2`}>
               {upcoming.length === 0 ? "Adicionar" : "Ver todas"}
             </Link>
           </div>

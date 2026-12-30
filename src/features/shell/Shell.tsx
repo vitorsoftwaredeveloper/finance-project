@@ -1,7 +1,7 @@
 import { CalendarRange, ChartNoAxesColumn, House, ListChecks, type LucideIcon, Plus, Settings, TrendingUp } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Navigate, Outlet, useOutletContext } from "react-router";
-import type { Expense } from "../../domain/household";
+import { NavLink, Navigate, Outlet } from "react-router";
+import { paths } from "../../paths";
 import { useStore } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
 import { ExpenseDialog } from "../expense/ExpenseDialog";
@@ -10,16 +10,16 @@ import { Notice } from "./Notice";
 type Destination = { to: string; label: string; Icon: LucideIcon };
 
 const beforeExpense: Destination[] = [
-  { to: "/", label: "Início", Icon: House },
-  { to: "/contas", label: "Contas", Icon: ListChecks },
+  { to: paths.home, label: "Início", Icon: House },
+  { to: paths.bills, label: "Contas", Icon: ListChecks },
 ];
 const afterExpense: Destination[] = [
-  { to: "/gastos", label: "Resumo", Icon: ChartNoAxesColumn },
-  { to: "/ano", label: "Ano", Icon: CalendarRange },
+  { to: paths.spending, label: "Resumo", Icon: ChartNoAxesColumn },
+  { to: paths.year, label: "Ano", Icon: CalendarRange },
 ];
 const secondary: Destination[] = [
-  { to: "/investimentos", label: "Investimentos", Icon: TrendingUp },
-  { to: "/ajustes", label: "Ajustes", Icon: Settings },
+  { to: paths.goals, label: "Investimentos", Icon: TrendingUp },
+  { to: paths.settings, label: "Ajustes", Icon: Settings },
 ];
 
 const TabLink = ({ to, label, Icon }: Destination) => (
@@ -41,17 +41,12 @@ const SideLink = ({ to, label, Icon }: Destination) => (
   </NavLink>
 );
 
-type ExpenseEditor = { openExpense: (expense: Expense) => void };
-
-export const useExpenseEditor = () => useOutletContext<ExpenseEditor>();
-
 export function Shell() {
   const { household, problem } = useStore();
-  const [editing, setEditing] = useState<{ expense: Expense | null } | null>(null);
-  if (!household) return <Navigate to="/comecar" replace />;
+  const [addingExpense, setAddingExpense] = useState(false);
+  if (!household) return <Navigate to={paths.start} replace />;
 
-  const startExpense = () => setEditing({ expense: null });
-  const context: ExpenseEditor = { openExpense: (expense) => setEditing({ expense }) };
+  const startExpense = () => setAddingExpense(true);
 
   return (
     <div className="grid min-h-dvh grid-rows-[1fr_auto] wide:grid-cols-[15rem_1fr] wide:grid-rows-1">
@@ -74,10 +69,10 @@ export function Shell() {
       <div className="min-w-0 pt-[env(safe-area-inset-top)]">
         {problem === "notSaved" && (
           <p role="alert" className="bg-tomato px-4 py-3 text-center font-semibold text-paper">
-            Não consegui salvar neste aparelho. <NavLink to="/ajustes" className="underline">Salve uma cópia</NavLink>.
+            Não consegui salvar neste aparelho. <NavLink to={paths.settings} className="underline">Salve uma cópia</NavLink>.
           </p>
         )}
-        <Outlet context={context} />
+        <Outlet />
       </div>
 
       <nav aria-label="Principal" className="sticky bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] wide:hidden">
@@ -98,7 +93,7 @@ export function Shell() {
       </nav>
 
       <Notice />
-      {editing && <ExpenseDialog expense={editing.expense} onClose={() => setEditing(null)} />}
+      {addingExpense && <ExpenseDialog expense={null} onClose={() => setAddingExpense(false)} />}
     </div>
   );
 }

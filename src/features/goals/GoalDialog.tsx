@@ -1,21 +1,14 @@
 import { useState } from "react";
 import { type Month, today } from "../../domain/calendar";
-import { removeGoal, saveGoal, saveGoalStartedWith } from "../../domain/changes";
-import { type Goal, amountIn, newId, withAmountFrom } from "../../domain/household";
+import { removeGoal, saveGoal, saveGoalStartedWith, savedInGoal } from "../../domain/goals";
+import { type Goal, amountIn, newGoal, withAmountFrom } from "../../domain/household";
 import type { Cents } from "../../domain/money";
-import { savedInGoal } from "../../domain/summary";
 import { change } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogForm } from "../../ui/Dialog";
-import { InputField, MoneyField } from "../../ui/fields";
+import { MoneyField, NameField } from "../../ui/fields";
 import { SavingsEntries } from "./SavingsEntries";
-
-const wording = {
-  dream: { title: "Novo sonho", placeholder: "Viagem", monthly: "Guardar por mês", list: "Já guardado", taken: "Já usado" },
-  investment: { title: "Novo investimento", placeholder: "Tesouro Direto", monthly: "Investir por mês", list: "Já investido", taken: "Já retirado" },
-};
-
-export type GoalKind = keyof typeof wording;
+import { type GoalKind, wording } from "./wording";
 
 type GoalDialogProps = { goal: Goal | null; kind: GoalKind; month: Month; onClose: () => void };
 
@@ -31,18 +24,15 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
   const [startedWith, setStartedWith] = useState<Cents | null>(null);
   const isEmpty = contributions.length === 0;
   const reserve = target?.kind === "reserve";
-  const text = wording[kind];
+  const text = wording[kind].form;
 
   function submit() {
     if (!target) return;
-    const edited: Goal = {
-      id: goal?.id ?? newId(),
-      name: name.trim(),
-      target,
-      monthly: withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0),
-      contributions,
-      ...(withdrawals.length > 0 && { withdrawals }),
-    };
+    const named = name.trim();
+    const plannedMonthly = withAmountFrom(goal?.monthly ?? [], month, monthly ?? 0);
+    const edited: Goal = goal
+      ? { ...goal, name: named, target, monthly: plannedMonthly, contributions, withdrawals }
+      : newGoal(named, target, plannedMonthly);
     change(isEmpty && startedWith ? saveGoalStartedWith(edited, startedWith) : saveGoal(edited), `${edited.name}: salvo`);
     onClose();
   }
@@ -66,7 +56,7 @@ export function GoalDialog({ goal, kind, month, onClose }: GoalDialogProps) {
           )
         }
       >
-        <InputField label="Nome" value={name} onChange={setName} placeholder={text.placeholder} required pattern=".*\S.*" maxLength={80} />
+        <NameField value={name} onChange={setName} placeholder={text.placeholder} />
         {kind === "dream" && (
           <MoneyField
             label="Quanto custa"

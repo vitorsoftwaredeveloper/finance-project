@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { shortDate } from "../../domain/calendar";
+import { paths } from "../../paths";
 import { type FileProblem, type ParsedFile, parse } from "../../store/householdFile";
 import { replaceHousehold, useStore } from "../../store/householdStore";
 import { Button } from "../../ui/Button";
@@ -21,7 +22,7 @@ export function OpenBackup({ label }: { label: string }) {
   function restore() {
     if (!file?.ok) return;
     replaceHousehold(file.household, "Cópia aberta");
-    void navigate("/");
+    void navigate(paths.home);
   }
 
   return (

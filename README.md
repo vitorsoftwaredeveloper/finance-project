@@ -14,6 +14,7 @@ npm run dev
 | `src/domain` | Regras e cálculos, sem tela nem gravação |
 | `src/store` | Gravação no navegador e arquivo de cópia |
 | `src/ui` | Peças visuais usadas em várias telas |
-| `src/features` | Uma pasta por tela |
+| `src/features` | Uma pasta por assunto: telas, diálogos e textos dele |
+| `src/paths.ts` | Endereço de cada tela |
 
 Escopo, regras de cálculo e tarefas: `docs/tarefas.md`.

@@ -2,40 +2,25 @@ import {
   type Day,
   type Month,
   addMonths,
+  laterMonth,
   monthOf,
-  monthsBetween,
   monthsFrom,
+  monthsUntil,
   weekOf,
   weeksPerMonth,
 } from "./calendar";
-import { type CategoryId, type Expense, type Goal, type Household, amountIn, isInvestment, openGoals } from "./household";
-import type { Cents } from "./money";
-import { type Occurrence, billsIn, incomesIn, pendingIncomesBefore, unpaidBillsBefore } from "./occurrences";
+import { contributedIn, goalProgressBefore, isInvestment, openGoals, withdrawnIn } from "./goals";
+import { type CategoryId, type Expense, type Goal, type Household, amountIn, firstMonth } from "./household";
+import { type Cents, totalCents } from "./money";
+import { type Occurrence, billsIn, chargedBillsIn, incomesIn, isPending, pendingBefore } from "./occurrences";
 
-const sum = (entries: { cents: Cents }[]) =>
-  entries.reduce((total, { cents }) => total + cents, 0);
+const isSettled = (occurrence: Occurrence) => !isPending(occurrence);
 
 const expensesIn = (household: Household, month: Month) =>
   household.expenses.filter(({ date }) => monthOf(date) === month);
 
-export const withdrawnFromGoal = ({ withdrawals = [] }: Goal) => sum(withdrawals);
-
-export const savedInGoal = (goal: Goal) => sum(goal.contributions) - withdrawnFromGoal(goal);
-
-export const goalProgress = (goal: Goal) =>
-  isInvestment(goal) ? savedInGoal(goal) : sum(goal.contributions);
-
-const goalBefore = (goal: Goal, month: Month): Goal => ({
-  ...goal,
-  contributions: goal.contributions.filter(({ date }) => monthOf(date) < month),
-  withdrawals: goal.withdrawals?.filter(({ date }) => monthOf(date) < month),
-});
-
-const contributedIn = (goals: Goal[], month: Month) =>
-  sum(goals.flatMap(({ contributions }) => contributions).filter(({ date }) => monthOf(date) === month));
-
-const withdrawnIn = (goals: Goal[], month: Month) =>
-  sum(goals.flatMap(({ withdrawals = [] }) => withdrawals).filter(({ date }) => monthOf(date) === month));
+export const dailyAllowance = (household: Household, month: Month) =>
+  amountIn(household.weekly, month) * weeksPerMonth;
 
 export function costOfLiving(household: Household, month: Month) {
   const activeBills = household.items.filter(
@@ -52,17 +37,20 @@ export function costOfLiving(household: Household, month: Month) {
   const subtotal =
     goals +
     plannedFor("monthly") +
-    amountIn(household.weekly, month) * weeksPerMonth +
+    dailyAllowance(household, month) +
     plannedFor("yearly") / 12;
   return Math.round(subtotal * (1 + household.marginPercent / 100));
 }
+
+export const reserveTarget = (household: Household, month: Month) =>
+  costOfLiving(household, month) * household.reserveMonths;
 
 export function goalTarget(household: Household, { target }: Goal, month: Month): Cents | null {
   switch (target.kind) {
     case "amount":
       return target.cents;
     case "reserve":
-      return costOfLiving(household, month) * household.reserveMonths;
+      return reserveTarget(household, month);
     case "open":
       return target.cents ?? null;
   }
@@ -74,23 +62,23 @@ function plannedForGoal(household: Household, goal: Goal, month: Month, currentM
     const target = goalTarget(household, goal, each);
     return target === null ? monthly : Math.min(monthly, Math.max(0, target - progress));
   };
-  if (month <= currentMonth) return plannedWith(goalProgress(goalBefore(goal, month)), month);
+  if (month <= currentMonth) return plannedWith(goalProgressBefore(goal, month), month);
   const stillToSave = Math.max(
     0,
-    plannedWith(goalProgress(goalBefore(goal, currentMonth)), currentMonth) - contributedIn([goal], currentMonth),
+    plannedWith(goalProgressBefore(goal, currentMonth), currentMonth) - contributedIn([goal], currentMonth),
   );
   const nextMonth = addMonths(currentMonth, 1);
-  const expected = monthsFrom(nextMonth, monthsBetween(nextMonth, month)).reduce(
+  const expected = monthsUntil(nextMonth, month).reduce(
     (progress, each) => progress + plannedWith(progress, each),
-    goalProgress(goalBefore(goal, nextMonth)) + stillToSave,
+    goalProgressBefore(goal, nextMonth) + stillToSave,
   );
   return plannedWith(expected, month);
 }
 
 export function monthPlan(household: Household, month: Month, currentMonth = month) {
-  const income = sum(incomesIn(household, month));
-  const bills = sum(billsIn(household, month));
-  const daily = amountIn(household.weekly, month) * weeksPerMonth;
+  const income = totalCents(incomesIn(household, month));
+  const bills = totalCents(billsIn(household, month));
+  const daily = dailyAllowance(household, month);
   const goals = openGoals(household).reduce(
     (total, goal) => total + plannedForGoal(household, goal, month, currentMonth),
     0,
@@ -101,9 +89,9 @@ export function monthPlan(household: Household, month: Month, currentMonth = mon
 }
 
 export function monthResult(household: Household, month: Month) {
-  const received = sum(incomesIn(household, month).filter(({ settledOn }) => settledOn));
-  const paidBills = sum(billsIn(household, month).filter(({ settledOn }) => settledOn));
-  const daily = sum(expensesIn(household, month));
+  const received = totalCents(incomesIn(household, month).filter(isSettled));
+  const paidBills = totalCents(billsIn(household, month).filter(isSettled));
+  const daily = totalCents(expensesIn(household, month));
   const contributed = contributedIn(household.goals, month);
   const withdrawn = withdrawnIn(household.goals, month);
   const spent = paidBills + daily;
@@ -125,11 +113,11 @@ export function monthProgress(household: Household, month: Month) {
 export function weekSummary(household: Household, day: Day) {
   const { start, end } = weekOf(day);
   const allowance = amountIn(household.weekly, monthOf(day));
-  const spent = sum(household.expenses.filter(({ date }) => date >= start && date <= end));
+  const spent = totalCents(household.expenses.filter(({ date }) => date >= start && date <= end));
   return { allowance, left: allowance - spent, end };
 }
 
-export type CategorySpending = {
+type CategorySpending = {
   category: CategoryId;
   cents: Cents;
   bills: Occurrence[];
@@ -143,7 +131,7 @@ export function spendingByCategory(household: Household, month: Month): Category
     groups.set(category, group);
     return group;
   };
-  for (const bill of billsIn(household, month).filter(({ settledOn, cents }) => settledOn && cents > 0)) {
+  for (const bill of chargedBillsIn(household, month).filter(isSettled)) {
     const group = groupFor(bill.item.category);
     group.bills.push(bill);
     group.cents += bill.cents;
@@ -181,8 +169,8 @@ function alreadyHappened(household: Household, month: Month) {
   const plan = monthPlan(household, month);
   const { daily, contributed, withdrawn } = monthResult(household, month);
   return {
-    overdue: sum(unpaidBillsBefore(household, month)),
-    pendingIncome: sum(pendingIncomesBefore(household, month)),
+    overdue: totalCents(pendingBefore(household, "out", month)),
+    pendingIncome: totalCents(pendingBefore(household, "in", month)),
     beyondPlan: Math.max(0, daily - plan.daily) + Math.max(0, contributed - plan.goals),
     withdrawn,
   };
@@ -191,8 +179,7 @@ function alreadyHappened(household: Household, month: Month) {
 const nothingYet = { overdue: 0, pendingIncome: 0, beyondPlan: 0, withdrawn: 0 };
 
 export function yearAhead(household: Household, currentMonth: Month): YearMonth[] {
-  const start = monthOf(household.startedOn);
-  let balance = monthsFrom(start, monthsBetween(start, currentMonth))
+  let balance = monthsUntil(firstMonth(household), currentMonth)
     .map((month) => monthResult(household, month))
     .reduce((total, { left }) => total + left, household.openingCents);
   return monthsFrom(currentMonth, yearLength).map((month) => {
@@ -215,8 +202,9 @@ export function yearAhead(household: Household, currentMonth: Month): YearMonth[
 }
 
 export function savingsHistory(household: Household, lastMonth: Month, count: number) {
-  const start = monthOf(household.startedOn);
-  return monthsFrom(addMonths(lastMonth, 1 - count), count)
-    .filter((month) => month >= start)
-    .map((month) => ({ month, saved: monthResult(household, month).saved }));
+  const start = laterMonth(addMonths(lastMonth, 1 - count), firstMonth(household));
+  return monthsUntil(start, addMonths(lastMonth, 1)).map((month) => ({
+    month,
+    saved: monthResult(household, month).saved,
+  }));
 }

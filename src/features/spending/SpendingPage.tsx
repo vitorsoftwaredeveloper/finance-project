@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { type Month, addMonths, dayNumber, monthName, monthOf } from "../../domain/calendar";
+import { type Expense, firstMonth } from "../../domain/household";
 import { type Cents, formatMoney } from "../../domain/money";
-import { monthPlan, monthResult, savingsHistory, spendingByCategory } from "../../domain/summary";
+import { dailyAllowance, monthResult, savingsHistory, spendingByCategory } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
+import { Amount } from "../../ui/Amount";
 import { BigAmount } from "../../ui/BigAmount";
 import { Card } from "../../ui/Card";
 import { categories } from "../../ui/categories";
 import { MonthPicker, Page } from "../../ui/Page";
 import { Ribbon } from "../../ui/Ribbon";
 import { ExpandableRow } from "../../ui/Row";
-import { useExpenseEditor } from "../shell/Shell";
+import { ExpenseDialog } from "../expense/ExpenseDialog";
 import { SavingsChart } from "./SavingsChart";
 
 const historyLength = 6;
@@ -28,42 +30,42 @@ function share(cents: Cents, total: Cents) {
 
 export function SpendingPage() {
   const household = useHousehold();
-  const { openExpense } = useExpenseEditor();
+  const [editing, setEditing] = useState<Expense | null>(null);
   const currentMonth = monthOf(useToday());
-  const firstMonth = monthOf(household.startedOn);
+  const startMonth = firstMonth(household);
   const [chosenMonth, setMonth] = useState<Month | null>(null);
   const month = chosenMonth ?? currentMonth;
 
   const isCurrent = month === currentMonth;
   const { received, daily, spent, contributed, withdrawn, left } = monthResult(household, month);
-  const allowance = monthPlan(household, month).daily;
+  const allowance = dailyAllowance(household, month);
   const ranking = spendingByCategory(household, month);
   const previousMonth = addMonths(month, -1);
-  const comparable = previousMonth >= firstMonth && month < currentMonth;
+  const comparable = previousMonth >= startMonth && month < currentMonth;
   const previous = new Map(
     spendingByCategory(household, previousMonth).map(({ category, cents }) => [category, cents]),
   );
   const history = savingsHistory(household, month, historyLength);
 
   return (
-    <Page title="Resumo" aside={<MonthPicker month={month} min={firstMonth} max={currentMonth} onChange={setMonth} />}>
+    <Page title="Resumo" aside={<MonthPicker month={month} min={startMonth} max={currentMonth} onChange={setMonth} />}>
       <div className="two-columns">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           <Card>
             <h2 className="text-lg font-bold">{isCurrent ? "Já saíram" : "Saíram"}</h2>
             <BigAmount cents={spent} size={3.25} />
             <p className="text-soft">
-              Entraram <span className="amount font-semibold text-ink">{formatMoney(received)}</span>
+              Entraram <Amount cents={received} strong />
               {isCurrent && " até agora"}
             </p>
             {contributed > 0 && (
               <p className="text-soft">
-                Guardei e investi <span className="amount font-semibold text-ink">{formatMoney(contributed)}</span>
+                Guardei e investi <Amount cents={contributed} strong />
               </p>
             )}
             {withdrawn > 0 && (
               <p className="text-soft">
-                Tirei do guardado <span className="amount font-semibold text-ink">{formatMoney(withdrawn)}</span>
+                Tirei do guardado <Amount cents={withdrawn} strong />
               </p>
             )}
             <p className={left < 0 ? "font-semibold text-tomato" : "text-soft"}>
@@ -94,12 +96,12 @@ export function SpendingPage() {
                     {bills.map(({ key, item, cents: paid }) => (
                       <li key={key} className="flex min-h-12 items-center justify-between gap-3">
                         <span className="min-w-0 wrap-anywhere">{item.name}</span>
-                        <span className="amount">{formatMoney(paid)}</span>
+                        <Amount cents={paid} />
                       </li>
                     ))}
                     {expenses.map((expense) => (
                       <li key={expense.id}>
-                        <button type="button" onClick={() => openExpense(expense)} className="flex min-h-12 w-full items-center justify-between gap-3 text-left">
+                        <button type="button" onClick={() => setEditing(expense)} className="flex min-h-12 w-full items-center justify-between gap-3 text-left">
                           <span className="min-w-0 wrap-anywhere">{expense.note || `Dia ${dayNumber(expense.date)}`}</span>
                           <span className="amount underline decoration-line underline-offset-4">{formatMoney(expense.cents)}</span>
                         </button>
@@ -118,13 +120,13 @@ export function SpendingPage() {
               <h2 className="text-lg font-bold">Dia a dia</h2>
               <Ribbon label="Gastos do dia a dia" value={daily} total={allowance} />
               <p className="text-soft">
-                <span className="amount font-semibold text-ink">{formatMoney(daily)}</span> de{" "}
-                <span className="amount">{formatMoney(allowance)}</span>
+                <Amount cents={daily} strong /> de{" "}
+                <Amount cents={allowance} />
               </p>
               {daily > allowance && <p className="font-semibold text-tomato">Passou {formatMoney(daily - allowance)}</p>}
               {isCurrent && daily < allowance && (
                 <p className="text-soft">
-                  Ainda cabem <span className="amount font-semibold text-ink">{formatMoney(allowance - daily)}</span> este mês
+                  Ainda cabem <Amount cents={allowance - daily} strong /> este mês
                 </p>
               )}
             </section>
@@ -132,6 +134,7 @@ export function SpendingPage() {
           {history.length > 1 && <SavingsChart history={history} />}
         </div>
       </div>
+      {editing && <ExpenseDialog expense={editing} onClose={() => setEditing(null)} />}
     </Page>
   );
 }

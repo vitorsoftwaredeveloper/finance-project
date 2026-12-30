@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { clockDay, dayAndMonth, dayIn, monthOf, shortDate, weeksPerMonth } from "../../domain/calendar";
-import { type Change, setPreferences, setWeekly } from "../../domain/changes";
-import { amountIn } from "../../domain/household";
+import { clockDay, dayAndMonth, dayIn, monthOf, shortDate } from "../../domain/calendar";
+import { type Change, amountIn, firstMonth, limits, setPreferences, setWeekly } from "../../domain/household";
 import { formatMoney, formatMoneyInput, maxCents, parseMoney } from "../../domain/money";
-import { costOfLiving, monthPlan } from "../../domain/summary";
+import { dailyAllowance, monthPlan, reserveTarget } from "../../domain/summary";
 import { saveBackup } from "../../store/backup";
 import { useToday } from "../../store/clock";
 import { change, eraseEverything, useHousehold } from "../../store/householdStore";
@@ -16,8 +15,8 @@ import { Page } from "../../ui/Page";
 import { ButtonRow } from "../../ui/Row";
 import { Stepper } from "../../ui/Stepper";
 import { Tabs } from "../../ui/Tabs";
-import { DamagedCopy } from "./DamagedCopy";
-import { OpenBackup } from "./OpenBackup";
+import { DamagedCopy } from "../backup/DamagedCopy";
+import { OpenBackup } from "../backup/OpenBackup";
 import { OpeningBalanceDialog } from "./OpeningBalanceDialog";
 
 const weeklyStep = 1_000;
@@ -37,12 +36,11 @@ export function SettingsPage() {
   const close = () => setOpen(null);
   const weekly = amountIn(household.weekly, month);
   const { needed, margin } = monthPlan(household, month);
-  const openingTitle = `No banco em ${dayAndMonth(dayIn(monthOf(household.startedOn), 1))}`;
+  const openingTitle = `No banco em ${dayAndMonth(dayIn(firstMonth(household), 1))}`;
 
   async function backup() {
-    const savedOn = clockDay();
-    const copy: Change = setPreferences({ lastBackupOn: savedOn });
-    if (await saveBackup(copy(household), savedOn)) change(copy);
+    const stamp = setPreferences({ lastBackupOn: clockDay() });
+    if (await saveBackup(stamp(household))) change(stamp);
   }
 
   return (
@@ -56,7 +54,7 @@ export function SettingsPage() {
           <ul>
             <Stepper
               label="Gastar por semana"
-              detail={`${formatMoney(weekly * weeksPerMonth)} no mês`}
+              detail={`${formatMoney(dailyAllowance(household, month))} no mês`}
               value={weekly}
               step={weeklyStep}
               min={0}
@@ -72,18 +70,18 @@ export function SettingsPage() {
               value={household.marginPercent}
               step={marginStep}
               min={0}
-              max={100}
+              max={limits.marginPercent}
               format={(percent) => `${percent}%`}
               parse={parseWhole}
               onChange={(marginPercent) => adjust(setPreferences({ marginPercent }))}
             />
             <Stepper
               label="Tamanho da reserva"
-              detail={`${formatMoney(costOfLiving(household, month) * household.reserveMonths)} para juntar`}
+              detail={`${formatMoney(reserveTarget(household, month))} para juntar`}
               value={household.reserveMonths}
               step={1}
               min={1}
-              max={24}
+              max={limits.reserveMonths}
               format={(months) => (months === 1 ? "1 mês" : `${months} meses`)}
               parse={parseWhole}
               onChange={(reserveMonths) => adjust(setPreferences({ reserveMonths }))}

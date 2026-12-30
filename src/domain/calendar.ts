@@ -42,6 +42,14 @@ export function monthsBetween(start: Month, end: Month) {
 export const monthsFrom = (start: Month, count: number): Month[] =>
   Array.from({ length: Math.max(0, count) }, (_, index) => addMonths(start, index));
 
+export const monthsUntil = (start: Month, end: Month) => monthsFrom(start, monthsBetween(start, end));
+
+export const earlierMonth = (a: Month, b: Month) => (a < b ? a : b);
+
+export const laterMonth = (a: Month, b: Month) => (a > b ? a : b);
+
+export const sameYear = (a: Month, b: Month) => monthParts(a).year === monthParts(b).year;
+
 export function dayIn(month: Month, number: number): Day {
   const { year, number: monthIndex } = monthParts(month);
   const lastDay = new Date(year, monthIndex, 0).getDate();
@@ -76,10 +84,8 @@ export const shortDate = format({ day: "2-digit", month: "2-digit", year: "numer
 export const monthName = (month: Month) => longMonth(`${month}-01`);
 export const dayAndMonth = (day: Day) =>
   `${dayNumber(day) === 1 ? "1º" : dayNumber(day)} de ${monthName(monthOf(day))}`;
-const yearIfOther = (month: Month, currentMonth: Month) => {
-  const { year } = monthParts(month);
-  return year === monthParts(currentMonth).year ? "" : ` de ${year}`;
-};
+const yearIfOther = (month: Month, currentMonth: Month) =>
+  sameYear(month, currentMonth) ? "" : ` de ${monthParts(month).year}`;
 export const monthNameFrom = (currentMonth: Month, month: Month) =>
   `${monthName(month)}${yearIfOther(month, currentMonth)}`;
 export const dayAndMonthFrom = (currentMonth: Month, day: Day) =>

@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from "react";
 import { clockDay } from "../domain/calendar";
-import type { Change } from "../domain/changes";
-import type { Household } from "../domain/household";
+import type { Change, Household } from "../domain/household";
+import { createStore } from "./externalStore";
 import { parse, serialize } from "./householdFile";
+import { safely } from "./safely";
 
 const storageKey = "meu-mes";
 const damagedKey = "meu-mes:danificado";
@@ -15,88 +15,55 @@ type State = {
   notice: Notice | null;
 };
 
-function readStorage(): Pick<State, "household" | "problem"> {
-  try {
-    const text = localStorage.getItem(storageKey);
-    if (!text) return { household: null, problem: null };
-    const file = parse(text);
-    if (file.ok) return { household: file.household, problem: null };
-    if (file.problem === "newer") return { household: null, problem: "newer" };
-    localStorage.setItem(damagedKey, text);
-    return { household: null, problem: "damaged" };
-  } catch {
-    return { household: null, problem: "notSaved" };
-  }
+function readStorage(): State {
+  const text = safely(() => localStorage.getItem(storageKey), null);
+  if (!text) return { household: null, problem: null, notice: null };
+  const file = parse(text);
+  if (file.ok) return { household: file.household, problem: null, notice: null };
+  if (file.problem === "newer") return { household: null, problem: "newer", notice: null };
+  safely(() => localStorage.setItem(damagedKey, text), undefined);
+  return { household: null, problem: "damaged", notice: null };
 }
 
-export function readDamaged(): string | null {
-  try {
-    return localStorage.getItem(damagedKey);
-  } catch {
-    return null;
-  }
-}
+export const readDamaged = () => safely(() => localStorage.getItem(damagedKey), null);
 
-function writeStorage(household: Household | null): State["problem"] {
-  try {
+const writeStorage = (household: Household | null): State["problem"] =>
+  safely(() => {
     if (household) localStorage.setItem(storageKey, serialize(household, clockDay()));
     else localStorage.removeItem(storageKey);
     return null;
-  } catch {
-    return "notSaved";
-  }
-}
+  }, "notSaved");
 
 let lastNoticeId = 0;
-let state: State = { ...readStorage(), notice: null };
-const listeners = new Set<() => void>();
-
-function publish(next: State) {
-  state = next;
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const store = createStore(readStorage());
 
 window.addEventListener("storage", ({ key }) => {
-  if (key === storageKey || key === null) publish({ ...readStorage(), notice: null });
+  if (key === storageKey || key === null) store.set(readStorage());
 });
 
 export function replaceHousehold(household: Household | null, message?: string) {
-  const previous = state.household;
-  publish({
+  const previous = store.get().household;
+  store.set({
     household,
     problem: writeStorage(household),
-    notice: message
-      ? {
-          id: ++lastNoticeId,
-          message,
-          undo: () => replaceHousehold(previous),
-        }
-      : null,
+    notice: message ? { id: ++lastNoticeId, message, undo: () => replaceHousehold(previous) } : null,
   });
   if (household) void navigator.storage?.persist?.();
 }
 
 export function eraseEverything() {
   replaceHousehold(null);
-  try {
-    localStorage.removeItem(damagedKey);
-  } catch {
-    return;
-  }
+  safely(() => localStorage.removeItem(damagedKey), undefined);
 }
 
 export function change(apply: Change, message?: string) {
-  if (state.household) replaceHousehold(apply(state.household), message);
+  const { household } = store.get();
+  if (household) replaceHousehold(apply(household), message);
 }
 
-export const dismissNotice = () => publish({ ...state, notice: null });
+export const dismissNotice = () => store.set({ ...store.get(), notice: null });
 
-export const useStore = () => useSyncExternalStore(subscribe, () => state);
+export const useStore = store.useCurrent;
 
 export function useHousehold(): Household {
   const { household } = useStore();

@@ -1,20 +1,19 @@
 import { useState } from "react";
 import { type Month, today } from "../../domain/calendar";
-import { contribute } from "../../domain/changes";
-import { type Goal, amountIn, isInvestment } from "../../domain/household";
+import { contribute } from "../../domain/goals";
+import { type Goal, amountIn } from "../../domain/household";
 import type { Cents } from "../../domain/money";
 import { change } from "../../store/householdStore";
 import { Dialog, DialogForm } from "../../ui/Dialog";
 import { MoneyField } from "../../ui/fields";
+import { kindOf, wording } from "./wording";
 
 type ContributeDialogProps = { goal: Goal; month: Month; onClose: () => void };
 
 export function ContributeDialog({ goal, month, onClose }: ContributeDialogProps) {
   const [cents, setCents] = useState<Cents | null>(amountIn(goal.monthly, month) || null);
 
-  const text = isInvestment(goal)
-    ? { question: "Quanto vai investir?", submit: "Investir", done: "investido" }
-    : { question: "Quanto vai guardar?", submit: "Guardar", done: "guardado" };
+  const text = wording[kindOf(goal)].add;
 
   function submit() {
     if (!cents) return;

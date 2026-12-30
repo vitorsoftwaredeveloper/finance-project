@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { occurrencesIn } from "../../domain/occurrences";
-import { type Answers, buildHousehold } from "./buildHousehold";
+import type { Answers } from "./answers";
+import { buildHousehold } from "./buildHousehold";
 
 const bill = (name: string, dueDay: string, selected = true) => ({
   id: name,
@@ -10,7 +11,7 @@ const bill = (name: string, dueDay: string, selected = true) => ({
   custom: false,
   cents: 10_000,
   dueDay,
-  schedule: { kind: "monthly" as const },
+  repetition: { kind: "monthly" as const },
 });
 
 const answers: Answers = {

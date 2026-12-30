@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { addItem } from "./domain/changes";
+import { addItem } from "./domain/itemChanges";
 import { type Household, newHousehold } from "./domain/household";
 import { routes } from "./routes";
 import { parse, serialize } from "./store/householdFile";
 import { eraseEverything, replaceHousehold } from "./store/householdStore";
 
 const bill = (name: string, direction: "in" | "out", cents: number) =>
-  addItem({ name, direction, category: "casa", dueDay: 5, schedule: { kind: "monthly" }, startMonth: "2027-01", cents });
+  addItem({ name, direction, category: "casa", dueDay: 5, repetition: { kind: "monthly" }, month: "2027-01", currentMonth: "2027-01", cents });
 
 const sample = () => bill("Salário", "in", 500_000)(bill("Aluguel", "out", 180_000)(newHousehold("2027-01-01", 10_000)));
 
@@ -157,7 +157,7 @@ it("does not charge installments from before the bill was added", async () => {
 
 it("keeps earlier installments when only the total changes", async () => {
   vi.setSystemTime(new Date("2027-03-10T12:00:00"));
-  const fridge = addItem({ name: "Geladeira", direction: "out", category: "casa", dueDay: 5, schedule: { kind: "installments", count: 10 }, startMonth: "2027-01", cents: 25_000 });
+  const fridge = addItem({ name: "Geladeira", direction: "out", category: "casa", dueDay: 5, repetition: { kind: "installments", count: 10, current: 1 }, month: "2027-01", currentMonth: "2027-01", cents: 25_000 });
   replaceHousehold(fridge(newHousehold("2027-01-01", 0)));
   open("/contas");
   const [current] = await screen.findAllByRole("button", { name: /^Geladeira/ });
@@ -180,7 +180,7 @@ it("ignores installment numbers typed before going back to a monthly bill", asyn
 });
 
 it("tells apart the same month of two years", async () => {
-  const insurance = addItem({ name: "IPVA", direction: "out", category: "transporte", dueDay: 10, schedule: { kind: "yearly", monthNumber: 1 }, startMonth: "2027-01", cents: 900_000 });
+  const insurance = addItem({ name: "IPVA", direction: "out", category: "transporte", dueDay: 10, repetition: { kind: "yearly", monthNumber: 1 }, month: "2027-01", currentMonth: "2027-01", cents: 900_000 });
   replaceHousehold(insurance(sample()));
   open("/ano");
   expect(await screen.findByRole("heading", { name: "janeiro e janeiro de 2028 apertam" })).toBeTruthy();

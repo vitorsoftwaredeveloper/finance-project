@@ -1,4 +1,4 @@
-import type { Day } from "../domain/calendar";
+import { clockDay } from "../domain/calendar";
 import type { Household } from "../domain/household";
 import { serialize } from "./householdFile";
 
@@ -15,11 +15,11 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), downloadGrace);
 }
 
-export const saveBackup = (household: Household, savedOn: Day) =>
-  handOver(new File([serialize(household, savedOn)], `meu-mes-${savedOn}.json`, { type: "application/json" }));
+export const saveBackup = (household: Household) =>
+  handOver(new File([serialize(household, clockDay())], `meu-mes-${clockDay()}.json`, { type: "application/json" }));
 
-export const saveDamaged = (text: string, savedOn: Day) =>
-  handOver(new File([text], `meu-mes-danificado-${savedOn}.txt`, { type: "text/plain" }));
+export const saveDamaged = (text: string) =>
+  handOver(new File([text], `meu-mes-danificado-${clockDay()}.txt`, { type: "text/plain" }));
 
 async function handOver(file: File): Promise<boolean> {
   if (!prefersSharing() || !navigator.canShare?.({ files: [file] })) {

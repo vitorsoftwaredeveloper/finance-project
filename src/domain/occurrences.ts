@@ -1,14 +1,7 @@
-import {
-  type Day,
-  type Month,
-  dayIn,
-  monthNumber,
-  monthOf,
-  monthsBetween,
-  monthsFrom,
-} from "./calendar";
-import { type Household, type PlannedItem, amountIn } from "./household";
+import { type Day, type Month, dayIn, monthsFrom, monthsUntil } from "./calendar";
+import { type Household, type PlannedItem, amountIn, firstMonth } from "./household";
 import type { Cents } from "./money";
+import { happensIn } from "./schedule";
 
 export type Occurrence = {
   key: string;
@@ -19,70 +12,60 @@ export type Occurrence = {
   settledOn: Day | null;
 };
 
+type Direction = PlannedItem["direction"];
+type Records = Household["records"];
+
+const occurrenceKey = ({ id }: PlannedItem, month: Month) => `${month}/${id}`;
+
 export const isSkipped = ({ cents, settledOn }: Occurrence) => settledOn !== null && cents === 0;
 
-const occurrenceKey = (item: PlannedItem, month: Month) => `${month}/${item.id}`;
+export const isPending = ({ settledOn }: Occurrence) => settledOn === null;
 
-export const installmentIn = (item: PlannedItem, month: Month) =>
-  monthsBetween(item.startMonth, month) + ((item.schedule.kind === "installments" && item.schedule.first) || 1);
+export const isLate = (occurrence: Occurrence, today: Day) => isPending(occurrence) && occurrence.due < today;
 
-function happensIn(item: PlannedItem, month: Month) {
-  if (month < item.startMonth || (item.endMonth && month > item.endMonth)) return false;
-  switch (item.schedule.kind) {
-    case "monthly":
-      return true;
-    case "yearly":
-      return item.schedule.monthNumber === monthNumber(month);
-    case "installments":
-      return installmentIn(item, month) <= item.schedule.count;
-    case "once":
-      return month === item.startMonth;
-  }
+export function occurrenceOf(item: PlannedItem, month: Month, records: Records): Occurrence {
+  const key = occurrenceKey(item, month);
+  const record = records[key];
+  return {
+    key,
+    item,
+    month,
+    due: dayIn(month, item.dueDay),
+    cents: record?.cents ?? amountIn(item.amounts, month),
+    settledOn: record?.settledOn ?? null,
+  };
 }
 
-export function occurrencesIn(household: Household, month: Month): Occurrence[] {
-  return household.items
+export const recordedOccurrences = (item: PlannedItem, records: Records) =>
+  Object.keys(records)
+    .map((key) => key.slice(0, key.indexOf("/")))
+    .filter((month, index, all) => all.indexOf(month) === index && occurrenceKey(item, month) in records)
+    .map((month) => occurrenceOf(item, month, records));
+
+export const occurrencesIn = ({ items, records }: Household, month: Month) =>
+  items
     .filter((item) => happensIn(item, month))
-    .map((item) => {
-      const key = occurrenceKey(item, month);
-      const record = household.records[key];
-      return {
-        key,
-        item,
-        month,
-        due: dayIn(month, item.dueDay),
-        cents: record?.cents ?? amountIn(item.amounts, month),
-        settledOn: record?.settledOn ?? null,
-      };
-    })
+    .map((item) => occurrenceOf(item, month, records))
     .sort((a, b) => a.due.localeCompare(b.due) || a.item.name.localeCompare(b.item.name));
-}
 
-export const billsIn = (household: Household, month: Month) =>
-  occurrencesIn(household, month).filter(({ item }) => item.direction === "out");
+const towards = (household: Household, direction: Direction, month: Month) =>
+  occurrencesIn(household, month).filter(({ item }) => item.direction === direction);
+
+export const billsIn = (household: Household, month: Month) => towards(household, "out", month);
+
+export const incomesIn = (household: Household, month: Month) => towards(household, "in", month);
+
+export const chargedBillsIn = (household: Household, month: Month) =>
+  billsIn(household, month).filter((bill) => !isSkipped(bill));
 
 export const yearlyBillsFrom = (household: Household, month: Month) =>
   monthsFrom(month, 24)
-    .flatMap((each) => billsIn(household, each))
-    .filter((bill) => bill.item.schedule.kind === "yearly" && !isSkipped(bill))
+    .flatMap((each) => chargedBillsIn(household, each))
+    .filter(({ item }) => item.schedule.kind === "yearly")
     .filter(({ item }, index, all) => all.findIndex((each) => each.item.id === item.id) === index);
 
-export const incomesIn = (household: Household, month: Month) =>
-  occurrencesIn(household, month).filter(({ item }) => item.direction === "in");
+export const pendingIn = (household: Household, direction: Direction, month: Month) =>
+  towards(household, direction, month).filter(isPending);
 
-export const unpaidBillsIn = (household: Household, month: Month) =>
-  billsIn(household, month).filter(({ settledOn }) => !settledOn);
-
-export const pendingIncomesIn = (household: Household, month: Month) =>
-  incomesIn(household, month).filter(({ settledOn }) => !settledOn);
-
-function monthsBefore(household: Household, month: Month) {
-  const start = monthOf(household.startedOn);
-  return monthsFrom(start, monthsBetween(start, month));
-}
-
-export const unpaidBillsBefore = (household: Household, month: Month) =>
-  monthsBefore(household, month).flatMap((each) => unpaidBillsIn(household, each));
-
-export const pendingIncomesBefore = (household: Household, month: Month) =>
-  monthsBefore(household, month).flatMap((each) => pendingIncomesIn(household, each));
+export const pendingBefore = (household: Household, direction: Direction, month: Month) =>
+  monthsUntil(firstMonth(household), month).flatMap((each) => pendingIn(household, direction, each));

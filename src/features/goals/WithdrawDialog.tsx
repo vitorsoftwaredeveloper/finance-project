@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { today } from "../../domain/calendar";
-import { withdraw } from "../../domain/changes";
-import { type Goal, isInvestment } from "../../domain/household";
+import { savedInGoal, withdraw } from "../../domain/goals";
+import type { Goal } from "../../domain/household";
 import type { Cents } from "../../domain/money";
-import { savedInGoal } from "../../domain/summary";
 import { change } from "../../store/householdStore";
 import { Dialog, DialogForm } from "../../ui/Dialog";
 import { MoneyField } from "../../ui/fields";
+import { kindOf, wording } from "./wording";
 
 type WithdrawDialogProps = { goal: Goal; onClose: () => void };
 
@@ -14,9 +14,7 @@ export function WithdrawDialog({ goal, onClose }: WithdrawDialogProps) {
   const available = savedInGoal(goal);
   const [cents, setCents] = useState<Cents | null>(available);
 
-  const text = isInvestment(goal)
-    ? { question: "Quanto vai retirar?", submit: "Retirar", done: "retirado" }
-    : { question: "Quanto vai usar?", submit: "Usar", done: "usado" };
+  const text = wording[kindOf(goal)].take;
 
   function submit() {
     if (!cents || cents > available) return;

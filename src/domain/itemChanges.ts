@@ -1,0 +1,147 @@
+import { type Day, type Month, addMonths, earlierMonth } from "./calendar";
+import {
+  type CategoryId,
+  type Change,
+  type Household,
+  type PlannedItem,
+  amountIn,
+  newId,
+  upsert,
+  withAmountFrom,
+  without,
+} from "./household";
+import type { Cents } from "./money";
+import { type Occurrence, isPending, isSkipped, occurrenceOf, recordedOccurrences } from "./occurrences";
+import { type Repetition, happensIn, planNew, planSince, repeats } from "./schedule";
+
+type ItemDetails = { name: string; category: CategoryId; dueDay: number; cents: Cents };
+
+type NewItem = ItemDetails & {
+  direction: PlannedItem["direction"];
+  repetition: Repetition;
+  month: Month;
+  currentMonth: Month;
+};
+
+export const addItem =
+  ({ cents, repetition, month, currentMonth, ...details }: NewItem): Change =>
+  (household) => {
+    const plan = planNew(repetition, month, currentMonth);
+    const item = { ...details, ...plan, id: newId(), endMonth: null, amounts: [{ from: plan.startMonth, cents }] };
+    return { ...household, items: [...household.items, item] };
+  };
+
+const recordsWithout = (records: Household["records"], item: PlannedItem, drop: (occurrence: Occurrence) => boolean) => {
+  const dropped = new Set(recordedOccurrences(item, records).filter(drop).map(({ key }) => key));
+  return Object.fromEntries(Object.entries(records).filter(([key]) => !dropped.has(key)));
+};
+
+const settledOccurrences = ({ records }: Household, item: PlannedItem) =>
+  recordedOccurrences(item, records).filter((each) => !isPending(each) && happensIn(item, each.month));
+
+const keepAsSingle =
+  ({ item, month, cents, settledOn }: Occurrence): Change =>
+  (household) => {
+    const single: PlannedItem = {
+      ...item,
+      id: newId(),
+      schedule: { kind: "once" },
+      startMonth: month,
+      endMonth: null,
+      amounts: [{ from: month, cents }],
+    };
+    const { key } = occurrenceOf(single, month, {});
+    return {
+      ...household,
+      items: [...household.items, single],
+      records: { ...household.records, [key]: { cents: null, settledOn } },
+    };
+  };
+
+const keepAllAsSingles = (occurrences: Occurrence[], household: Household) =>
+  occurrences
+    .filter((occurrence) => !isSkipped(occurrence))
+    .reduce((current, occurrence) => keepAsSingle(occurrence)(current), household);
+
+export type OccurrenceEdit = ItemDetails & { scope: "thisMonth" | "fromNowOn" };
+
+export const editOccurrence =
+  ({ item, key, month, cents: before, settledOn }: Occurrence, { cents, scope, ...details }: OccurrenceEdit): Change =>
+  (household) => {
+    const edited = { ...item, ...details };
+    if (cents === before) return { ...household, items: upsert(household.items, edited) };
+    if (scope === "thisMonth") {
+      return {
+        ...household,
+        items: upsert(household.items, edited),
+        records: { ...household.records, [key]: { cents, settledOn } },
+      };
+    }
+    const records = recordsWithout(household.records, item, (each) => each.month >= month && isPending(each));
+    return {
+      ...household,
+      items: upsert(household.items, { ...edited, amounts: withAmountFrom(item.amounts, month, cents) }),
+      records: settledOn ? { ...records, [key]: { cents, settledOn } } : records,
+    };
+  };
+
+type Reschedule = ItemDetails & { repetition: Repetition; currentMonth: Month };
+
+export const rescheduleItem =
+  (occurrence: Occurrence, { cents, repetition, currentMonth, ...details }: Reschedule): Change =>
+  (household) => {
+    const { item, month } = occurrence;
+    const target = { ...item, ...details, ...planSince(repetition, month, item.startMonth), endMonth: null };
+    const happens = (each: { month: Month }) => happensIn(target, each.month);
+    const keepsAmounts =
+      cents === occurrence.cents && item.schedule.kind === repetition.kind && happens(occurrence);
+    const paid = settledOccurrences(household, item).map((each) => ({
+      ...each,
+      cents: each.month === month ? cents : each.cents,
+      item: target,
+    }));
+    const rescheduled = keepsAmounts
+      ? target
+      : { ...target, amounts: withAmountFrom(item.amounts, earlierMonth(month, currentMonth), cents) };
+    const next = {
+      ...household,
+      items: upsert(household.items, rescheduled),
+      records: {
+        ...recordsWithout(household.records, item, (each) => !isPending(each) || !keepsAmounts || !happens(each)),
+        ...Object.fromEntries(
+          paid.filter(happens).map(({ key, cents, settledOn }) => [key, { cents, settledOn }]),
+        ),
+      },
+    };
+    return keepAllAsSingles(paid.filter((each) => !happens(each)), next);
+  };
+
+export const settle =
+  (occurrence: Occurrence, settledOn: Day | null): Change =>
+  (household) => {
+    const { item, key, month, cents } = occurrence;
+    const isUsual = isSkipped(occurrence) || cents === amountIn(item.amounts, month);
+    const record = { cents: settledOn === null && isUsual ? null : cents, settledOn };
+    return { ...household, records: { ...household.records, [key]: record } };
+  };
+
+export const skip =
+  ({ key }: Occurrence, date: Day): Change =>
+  (household) => ({ ...household, records: { ...household.records, [key]: { cents: 0, settledOn: date } } });
+
+export const removeFrom =
+  ({ item, month }: Occurrence): Change =>
+  (household) => {
+    const isFromHere = (each: Occurrence) => each.month >= month;
+    const paidFromHere = repeats(item) ? settledOccurrences(household, item).filter(isFromHere) : [];
+    const endMonth = addMonths(month, -1);
+    const next = {
+      ...household,
+      items:
+        endMonth >= item.startMonth
+          ? upsert(household.items, { ...item, endMonth })
+          : without(household.items, item.id),
+      records: recordsWithout(household.records, item, isFromHere),
+    };
+    return keepAllAsSingles(paidFromHere, next);
+  };

@@ -1,5 +1,8 @@
 export type Cents = number;
 
+export const totalCents = (entries: { cents: Cents }[]) =>
+  entries.reduce((total, { cents }) => total + cents, 0);
+
 const wholeReais = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",

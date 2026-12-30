@@ -1,28 +1,18 @@
 import { type Day, monthOf } from "../../domain/calendar";
-import { type Change, addItem, saveGoal, settle } from "../../domain/changes";
-import { type Household, newHousehold, newId } from "../../domain/household";
-import type { Cents } from "../../domain/money";
-import { occurrencesIn } from "../../domain/occurrences";
-import type { DraftBill } from "./SuggestionStep";
-
-export type Answers = {
-  income: Cents | null;
-  incomeDay: string;
-  monthlyBills: DraftBill[];
-  weekly: Cents | null;
-  yearlyBills: DraftBill[];
-  goalName: string;
-  goalTarget: Cents | null;
-  goalMonthly: Cents | null;
-};
+import { saveGoal } from "../../domain/goals";
+import { type Change, type Household, firstMonth, newGoal, newHousehold } from "../../domain/household";
+import { addItem, settle } from "../../domain/itemChanges";
+import { isLate, occurrencesIn } from "../../domain/occurrences";
+import type { Answers } from "./answers";
 
 const settleBeforeStart: Change = (household) =>
-  occurrencesIn(household, monthOf(household.startedOn))
-    .filter(({ due }) => due < household.startedOn)
+  occurrencesIn(household, firstMonth(household))
+    .filter((occurrence) => isLate(occurrence, household.startedOn))
     .reduce((current, occurrence) => settle(occurrence, occurrence.due)(current), household);
 
 export function buildHousehold(answers: Answers, startedOn: Day): Household {
-  const startMonth = monthOf(startedOn);
+  const month = monthOf(startedOn);
+  const sinceStart = { month, currentMonth: month };
   const incomes = answers.income
     ? [
         addItem({
@@ -31,26 +21,24 @@ export function buildHousehold(answers: Answers, startedOn: Day): Household {
           category: "outros",
           cents: answers.income,
           dueDay: Number(answers.incomeDay),
-          schedule: { kind: "monthly" },
-          startMonth,
+          repetition: { kind: "monthly" },
+          ...sinceStart,
         }),
       ]
     : [];
   const bills = [...answers.monthlyBills, ...answers.yearlyBills].flatMap(
-    ({ selected, name, category, cents, dueDay, schedule }) =>
+    ({ selected, name, category, cents, dueDay, repetition }) =>
       selected && cents && name.trim()
-        ? [addItem({ name: name.trim(), direction: "out", category, cents, dueDay: Number(dueDay), schedule, startMonth })]
+        ? [addItem({ name: name.trim(), direction: "out", category, cents, dueDay: Number(dueDay), repetition, ...sinceStart })]
         : [],
   );
   const goals: Change[] = answers.goalTarget
     ? [
-        saveGoal({
-          id: newId(),
-          name: answers.goalName.trim() || "Meu sonho",
-          target: { kind: "amount", cents: answers.goalTarget },
-          monthly: [{ from: startMonth, cents: answers.goalMonthly ?? 0 }],
-          contributions: [],
-        }),
+        saveGoal(
+          newGoal(answers.goalName.trim() || "Meu sonho", { kind: "amount", cents: answers.goalTarget }, [
+            { from: month, cents: answers.goalMonthly ?? 0 },
+          ]),
+        ),
       ]
     : [];
   return [...incomes, ...bills, ...goals, settleBeforeStart].reduce(

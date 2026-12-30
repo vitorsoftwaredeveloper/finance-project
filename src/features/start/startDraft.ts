@@ -1,27 +1,14 @@
-import type { Answers } from "./buildHousehold";
+import { safely } from "../../store/safely";
+import { type Answers, answersSchema } from "./answers";
 
 const draftKey = "meu-mes:comeco:1";
 
 export function readDraft(): Answers | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as Answers | null;
-  } catch {
-    return null;
-  }
+  const saved: unknown = safely(() => JSON.parse(sessionStorage.getItem(draftKey) ?? "null"), null);
+  return answersSchema.safeParse(saved).data ?? null;
 }
 
-export function writeDraft(answers: Answers) {
-  try {
-    sessionStorage.setItem(draftKey, JSON.stringify(answers));
-  } catch {
-    return;
-  }
-}
+export const writeDraft = (answers: Answers) =>
+  safely(() => sessionStorage.setItem(draftKey, JSON.stringify(answers)), undefined);
 
-export function clearDraft() {
-  try {
-    sessionStorage.removeItem(draftKey);
-  } catch {
-    return;
-  }
-}
+export const clearDraft = () => safely(() => sessionStorage.removeItem(draftKey), undefined);

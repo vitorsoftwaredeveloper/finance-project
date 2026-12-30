@@ -1,26 +1,29 @@
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { monthOf } from "../../domain/calendar";
-import { type Goal, isInvestment, openGoals } from "../../domain/household";
-import { type Cents, formatMoney } from "../../domain/money";
-import { goalProgress, goalTarget, monthProgress, savedInGoal, withdrawnFromGoal } from "../../domain/summary";
+import { goalProgress, isInvestment, openGoals, savedInGoal, withdrawnFromGoal } from "../../domain/goals";
+import type { Goal } from "../../domain/household";
+import type { Cents } from "../../domain/money";
+import { goalTarget, monthProgress } from "../../domain/summary";
 import { useToday } from "../../store/clock";
 import { useHousehold } from "../../store/householdStore";
+import { Amount } from "../../ui/Amount";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Page } from "../../ui/Page";
 import { Ribbon } from "../../ui/Ribbon";
 import { ContributeDialog } from "./ContributeDialog";
-import { GoalDialog, type GoalKind } from "./GoalDialog";
+import { GoalDialog } from "./GoalDialog";
 import { WithdrawDialog } from "./WithdrawDialog";
+import { type GoalKind, kindOf, wording } from "./wording";
 
 type GoalRowProps = { goal: Goal; target: Cents | null; onEdit: () => void; onContribute: () => void; onWithdraw: () => void };
 
 function GoalRow({ goal, target, onEdit, onContribute, onWithdraw }: GoalRowProps) {
   const saved = goalProgress(goal);
   const used = isInvestment(goal) ? 0 : withdrawnFromGoal(goal);
-  const text = isInvestment(goal) ? { add: "Investir", take: "Retirar" } : { add: "Guardar", take: "Usar" };
+  const { add, take } = wording[kindOf(goal)];
   return (
     <li className="grid gap-3 border-b border-line py-4 last:border-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -29,17 +32,17 @@ function GoalRow({ goal, target, onEdit, onContribute, onWithdraw }: GoalRowProp
             {goal.name} <Pencil aria-hidden size={16} className="ml-1 inline text-soft" />
           </span>
           <span className="block text-[0.95rem] text-soft">
-            <span className="amount font-semibold text-ink">{formatMoney(saved)}</span>{" "}
+            <Amount cents={saved} strong />{" "}
             {target === null ? (
               "investidos"
             ) : (
               <>
-                de <span className="amount">{formatMoney(target)}</span>
+                de <Amount cents={target} />
                 {target > 0 && saved >= target && " · completo"}
                 {used > 0 && (
                   <>
                     {" "}
-                    · <span className="amount">{formatMoney(used)}</span> usados
+                    · <Amount cents={used} /> usados
                   </>
                 )}
               </>
@@ -48,12 +51,12 @@ function GoalRow({ goal, target, onEdit, onContribute, onWithdraw }: GoalRowProp
         </button>
         <div className="flex flex-wrap gap-2">
           {savedInGoal(goal) > 0 && (
-            <Button tone="plain" aria-label={`${text.take} de ${goal.name}`} onClick={onWithdraw}>
-              {text.take}
+            <Button tone="plain" aria-label={`${take.submit} de ${goal.name}`} onClick={onWithdraw}>
+              {take.submit}
             </Button>
           )}
-          <Button tone="quiet" aria-label={`${text.add} em ${goal.name}`} onClick={onContribute}>
-            {text.add}
+          <Button tone="quiet" aria-label={`${add.submit} em ${goal.name}`} onClick={onContribute}>
+            {add.submit}
           </Button>
         </div>
       </div>
@@ -68,7 +71,6 @@ export function GoalsPage() {
   const { plan, contributed } = monthProgress(household, month);
   const [editing, setEditing] = useState<{ goal: Goal | null; kind: GoalKind } | null>(null);
   const [contributingTo, setContributingTo] = useState<Goal | null>(null);
-
   const [withdrawingFrom, setWithdrawingFrom] = useState<Goal | null>(null);
   const goals = openGoals(household);
 
@@ -80,7 +82,7 @@ export function GoalsPage() {
             key={goal.id}
             goal={goal}
             target={goalTarget(household, goal, month)}
-            onEdit={() => setEditing({ goal, kind: isInvestment(goal) ? "investment" : "dream" })}
+            onEdit={() => setEditing({ goal, kind: kindOf(goal) })}
             onContribute={() => setContributingTo(goal)}
             onWithdraw={() => setWithdrawingFrom(goal)}
           />
@@ -112,7 +114,7 @@ export function GoalsPage() {
             <BigAmount cents={contributed} size={2.75} />
             {plan.goals > 0 && <Ribbon label="Investido este mês" value={contributed} total={plan.goals} />}
             <p className="text-soft">
-              investidos{plan.goals > 0 && <> de <span className="amount">{formatMoney(plan.goals)}</span></>}
+              investidos{plan.goals > 0 && <> de <Amount cents={plan.goals} /></>}
             </p>
           </Card>
         )}

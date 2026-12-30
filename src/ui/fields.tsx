@@ -1,5 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { monthName, monthsFrom } from "../domain/calendar";
+import { limits } from "../domain/household";
 import { type Cents, formatMoney, formatMoneyInput, parseMoney } from "../domain/money";
 
 const inputStyle =
@@ -32,6 +34,18 @@ export function InputField({ label, onChange, ...props }: InputFieldProps) {
   );
 }
 
+type NameFieldProps = Pick<InputFieldProps, "onChange" | "placeholder"> & { value: string; optional?: boolean };
+
+export const NameField = ({ optional = false, ...props }: NameFieldProps) => (
+  <InputField label="Nome" {...props} {...(!optional && { required: true, pattern: ".*\\S.*" })} maxLength={limits.name} />
+);
+
+type DayFieldProps = Pick<InputFieldProps, "onChange"> & { label: string; description?: string; value: string };
+
+export const DayField = ({ label, description = label, ...props }: DayFieldProps) => (
+  <InputField label={label} aria-label={description} type="number" inputMode="numeric" min={1} max={limits.dueDay} required {...props} />
+);
+
 type SelectFieldProps<T extends string> = {
   label: string;
   value: T;
@@ -62,6 +76,15 @@ export function SelectField<T extends string>({ label, value, options, onChange 
     </Field>
   );
 }
+
+const monthOptions = monthsFrom("2024-01", 12).map((month, index) => ({
+  value: String(index + 1),
+  label: monthName(month),
+}));
+
+type MonthFieldProps = { value: string; onChange: (value: string) => void };
+
+export const MonthField = (props: MonthFieldProps) => <SelectField label="Mês" options={monthOptions} {...props} />;
 
 const formatHint = "Use só números, como 42,50.";
 

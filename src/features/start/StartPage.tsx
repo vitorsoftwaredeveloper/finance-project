@@ -1,56 +1,21 @@
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { monthOf, today } from "../../domain/calendar";
-import { type CategoryId, type Schedule, newId } from "../../domain/household";
+import { monthOf, today, weeksPerMonth } from "../../domain/calendar";
 import { formatMoney } from "../../domain/money";
-import { costOfLiving } from "../../domain/summary";
+import { costOfLiving, reserveTarget } from "../../domain/summary";
+import { paths } from "../../paths";
 import { replaceHousehold, useStore } from "../../store/householdStore";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
-import { InputField, MoneyField } from "../../ui/fields";
-import { DueDayField } from "../bills/DueDayField";
-import { DamagedCopy } from "../settings/DamagedCopy";
-import { OpenBackup } from "../settings/OpenBackup";
-import { type DraftBill, SuggestionStep } from "./SuggestionStep";
-import { type Answers, buildHousehold } from "./buildHousehold";
+import { DayField, MoneyField, NameField } from "../../ui/fields";
+import { PlainPage } from "../../ui/PlainPage";
+import { DamagedCopy } from "../backup/DamagedCopy";
+import { OpenBackup } from "../backup/OpenBackup";
+import { SuggestionStep } from "./SuggestionStep";
+import { type Answers, customMonthlyBill, customYearlyBill, emptyAnswers } from "./answers";
+import { buildHousehold } from "./buildHousehold";
 import { clearDraft, readDraft, writeDraft } from "./startDraft";
-
-const draft = (name: string, category: CategoryId, schedule: Schedule, custom = false): DraftBill => ({
-  id: newId(),
-  name,
-  category,
-  schedule,
-  custom,
-  selected: custom,
-  cents: null,
-  dueDay: "10",
-});
-
-const monthly: Schedule = { kind: "monthly" };
-const yearly = (monthNumber: number): Schedule => ({ kind: "yearly", monthNumber });
-
-const emptyAnswers = (): Answers => ({
-  income: null,
-  incomeDay: "5",
-  monthlyBills: [
-    draft("Aluguel", "casa", monthly),
-    draft("Luz", "casa", monthly),
-    draft("Água", "casa", monthly),
-    draft("Internet", "casa", monthly),
-    draft("Escola", "escola", monthly),
-  ],
-  weekly: null,
-  yearlyBills: [
-    draft("IPVA", "transporte", yearly(1)),
-    draft("Material escolar", "escola", yearly(1)),
-    draft("Seguro", "transporte", yearly(1)),
-    draft("Natal", "presentes", yearly(12)),
-  ],
-  goalName: "",
-  goalTarget: null,
-  goalMonthly: null,
-});
 
 function Welcome({ damaged, onStart }: { damaged: boolean; onStart: () => void }) {
   return (
@@ -76,12 +41,11 @@ function Welcome({ damaged, onStart }: { damaged: boolean; onStart: () => void }
 
 function OutdatedApp() {
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-lg content-start gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 sm:pt-16">
-      <title>Atualizar · Meu Mês</title>
+    <PlainPage title="Atualizar">
       <h1 className="text-3xl font-bold">Atualize o Meu Mês</h1>
       <p>Seus dados estão salvos, mas foram gravados por uma versão mais nova do que esta.</p>
       <Button onClick={() => window.location.reload()}>Atualizar</Button>
-    </main>
+    </PlainPage>
   );
 }
 
@@ -97,7 +61,7 @@ export function StartPage() {
     if (household) clearDraft();
     else writeDraft(answers);
   }, [household, answers]);
-  if (household) return <Navigate to="/" replace />;
+  if (household) return <Navigate to={paths.home} replace />;
   if (problem === "newer") return <OutdatedApp />;
 
   const answer = (changes: Partial<Answers>) => setAnswers((current) => ({ ...current, ...changes }));
@@ -108,7 +72,7 @@ export function StartPage() {
       content: (
         <>
           <MoneyField size="hero" label="Valor" cents={answers.income} onChange={(income) => answer({ income })} />
-          <DueDayField label="Dia em que entra" value={answers.incomeDay} onChange={(incomeDay) => answer({ incomeDay })} />
+          <DayField label="Dia em que entra" value={answers.incomeDay} onChange={(incomeDay) => answer({ incomeDay })} />
         </>
       ),
     },
@@ -120,7 +84,7 @@ export function StartPage() {
           <SuggestionStep
             bills={answers.monthlyBills}
             onChange={(monthlyBills) => answer({ monthlyBills })}
-            createCustom={() => draft("", "outros", monthly, true)}
+            createCustom={customMonthlyBill}
           />
         </>
       ),
@@ -131,7 +95,7 @@ export function StartPage() {
         <SuggestionStep
           bills={answers.yearlyBills}
           onChange={(yearlyBills) => answer({ yearlyBills })}
-          createCustom={() => draft("", "outros", yearly(1), true)}
+          createCustom={customYearlyBill}
         />
       ),
     },
@@ -145,7 +109,7 @@ export function StartPage() {
             cents={answers.weekly}
             onChange={(weekly) => answer({ weekly })}
           />
-          <p className="text-soft">Não sabe? Divida o gasto do mês por 4.</p>
+          <p className="text-soft">Não sabe? Divida o gasto do mês por {weeksPerMonth}.</p>
         </div>
       ),
     },
@@ -153,7 +117,7 @@ export function StartPage() {
       question: "Quer guardar para um sonho?",
       content: (
         <>
-          <InputField label="Nome" value={answers.goalName} onChange={(goalName) => answer({ goalName })} placeholder="Viagem" maxLength={80} />
+          <NameField value={answers.goalName} onChange={(goalName) => answer({ goalName })} placeholder="Viagem" optional />
           <MoneyField label="Quanto custa" cents={answers.goalTarget} onChange={(goalTarget) => answer({ goalTarget })} required={answers.goalName.trim() !== "" || Boolean(answers.goalMonthly)} />
           <MoneyField label="Guardar por mês" cents={answers.goalMonthly} onChange={(goalMonthly) => answer({ goalMonthly })} />
         </>
@@ -167,11 +131,11 @@ export function StartPage() {
   const goBack = () => (visit === "default" ? goTo(position - 1) : void navigate(-1));
   const step = steps[position];
   const built = buildHousehold(answers, today());
-  const cost = costOfLiving(built, monthOf(today()));
+  const month = monthOf(today());
+  const cost = costOfLiving(built, month);
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-lg content-start gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 sm:pt-16">
-      <title>Começar · Meu Mês</title>
+    <PlainPage title="Começar">
       {position < 0 && <Welcome damaged={problem === "damaged"} onStart={() => goTo(0)} />}
       {position >= 0 && (
         <div className="flex items-center justify-between">
@@ -210,20 +174,20 @@ export function StartPage() {
                 <p className="text-soft">Já com {built.marginPercent}% de folga</p>
               </div>
               <p>
-                Reserva de segurança: <strong className="amount">{formatMoney(cost * built.reserveMonths)}</strong>
+                Reserva de segurança: <strong className="amount">{formatMoney(reserveTarget(built, month))}</strong>
               </p>
             </>
           )}
           <Button
             onClick={() => {
               replaceHousehold(built);
-              void navigate("/");
+              void navigate(paths.home);
             }}
           >
             Ver meu mês
           </Button>
         </>
       )}
-    </main>
+    </PlainPage>
   );
 }

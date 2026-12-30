@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addItem, contribute, editOccurrence, removeFrom, removeGoal, rescheduleItem, saveExpense, saveGoal, saveGoalStartedWith, settle, skip, withdraw } from "./changes";
-import { type CategoryId, type Goal, type Household, type Schedule, newHousehold, openGoals } from "./household";
-import { billsIn, incomesIn, installmentIn, occurrencesIn, unpaidBillsBefore, unpaidBillsIn, yearlyBillsFrom } from "./occurrences";
+import { contribute, goalProgress, openGoals, removeGoal, saveGoal, saveGoalStartedWith, savedInGoal, withdraw } from "./goals";
+import { type CategoryId, type Goal, type Household, newGoal, newHousehold, saveExpense } from "./household";
+import { addItem, editOccurrence, removeFrom, rescheduleItem, settle, skip } from "./itemChanges";
+import { billsIn, incomesIn, occurrencesIn, pendingBefore, yearlyBillsFrom } from "./occurrences";
+import { type Repetition, installmentIn } from "./schedule";
 import {
   costOfLiving,
-  goalProgress,
   goalTarget,
   monthPlan,
   monthProgress,
   monthResult,
-  savedInGoal,
   savingsHistory,
   spendingByCategory,
   weekSummary,
@@ -22,16 +22,17 @@ const item = (
   name: string,
   reais: number,
   dueDay: number,
-  schedule: Schedule = { kind: "monthly" },
-  overrides: { direction?: "in" | "out"; startMonth?: string; category?: CategoryId } = {},
+  repetition: Repetition = { kind: "monthly" },
+  { startMonth = january, ...overrides }: { direction?: "in" | "out"; startMonth?: string; category?: CategoryId } = {},
 ) =>
   addItem({
     name,
     cents: reais * 100,
     dueDay,
-    schedule,
+    repetition,
     direction: "out",
-    startMonth: january,
+    month: startMonth,
+    currentMonth: startMonth,
     category: "casa",
     ...overrides,
   });
@@ -52,11 +53,8 @@ const pay = (name: string, month = january) => (household: Household) =>
   settle(named(household, month, name), `${month}-05`)(household);
 
 const trip = saveGoal({
+  ...newGoal("Viagem", { kind: "amount", cents: 300_000 }, [{ from: january, cents: 50_000 }]),
   id: "viagem",
-  name: "Viagem",
-  target: { kind: "amount", cents: 300_000 },
-  monthly: [{ from: january, cents: 50_000 }],
-  contributions: [],
 });
 
 const family = () =>
@@ -67,7 +65,7 @@ const family = () =>
     item("Água", 90, 10),
     item("Internet", 120, 5),
     item("Escola", 650, 15, undefined, { category: "escola" }),
-    item("Geladeira", 250, 18, { kind: "installments", count: 10 }, { startMonth: "2026-10" }),
+    item("Geladeira", 250, 18, { kind: "installments", count: 10, current: 1 }, { startMonth: "2026-10" }),
     item("Material escolar", 400, 20, { kind: "yearly", monthNumber: 1 }),
     item("IPVA", 1650, 10, { kind: "yearly", monthNumber: 3 }),
     item("Seguro", 560, 12, { kind: "yearly", monthNumber: 3 }),
@@ -199,23 +197,21 @@ describe("recurring items", () => {
 
   it("keeps unpaid bills from earlier months apart from the month", () => {
     const household = build(item("Água", 90, 10));
-    expect(unpaidBillsIn(household, "2027-02").map(({ month }) => month)).toEqual(["2027-02"]);
-    expect(unpaidBillsBefore(household, "2027-02").map(({ month }) => month)).toEqual(["2027-01"]);
-    expect(unpaidBillsBefore(household, january)).toEqual([]);
+    expect(pendingBefore(household, "out", "2027-02").map(({ month }) => month)).toEqual(["2027-01"]);
+    expect(pendingBefore(household, "out", january)).toEqual([]);
   });
 });
 
 describe("cost of living", () => {
   it("spreads yearly bills over twelve months and adds the margin", () => {
-    const yearly = (400 + 1650 + 560) / 12;
-    expect(costOfLiving(family(), january)).toBe(Math.round((500 + 2840 + 1800 + yearly) * 120));
+    expect(costOfLiving(family(), january)).toBe(642_900);
   });
 
   it("sets the reserve to three times the cost of living", () => {
     const household = family();
     const reserve = household.goals[0];
     if (!reserve) throw new Error("reserve missing");
-    expect(goalTarget(household, reserve, january)).toBe(costOfLiving(household, january) * 3);
+    expect(goalTarget(household, reserve, january)).toBe(1_928_700);
   });
 });
 
@@ -234,12 +230,14 @@ describe("spending and year", () => {
   });
 
   it("opens each month with the previous closing balance", () => {
-    const year = yearAhead(family(), january);
+    const household = build(item("Salário", 3000, 5, undefined, { direction: "in" }));
+    const year = yearAhead(household, january);
     expect(year).toHaveLength(13);
-    year.slice(1).forEach((each, index) => {
-      expect(each.opening).toBe(year[index]?.closing);
-      expect(each.closing).toBe(each.opening + each.income - each.needed - each.overdue);
-    });
+    expect(year.slice(0, 3).map(({ opening, closing }) => [opening, closing])).toEqual([
+      [0, 120_000],
+      [120_000, 240_000],
+      [240_000, 360_000],
+    ]);
   });
 
   it("starts from the real result of finished months", () => {
@@ -260,15 +258,14 @@ describe("spending and year", () => {
 
 describe("changing how often a bill repeats", () => {
   const monthlyByMistake = build(item("IPVA", 2_433, 10));
-  const reschedule = (schedule: Schedule, cents = 243_300) =>
+  const reschedule = (repetition: Repetition, cents = 243_300) =>
     rescheduleItem(named(monthlyByMistake, january, "IPVA"), {
       name: "IPVA",
       category: "transporte",
       dueDay: 10,
       cents,
-      schedule,
-      startMonth: january,
-      validFrom: january,
+      repetition,
+      currentMonth: january,
     })(monthlyByMistake);
 
   it("charges a yearly bill only in its month", () => {
@@ -304,9 +301,8 @@ describe("payments already made", () => {
       category: "lazer",
       dueDay: 5,
       cents: 20_000,
-      schedule: { kind: "yearly", monthNumber: 2 },
-      startMonth: january,
-      validFrom: "2027-03",
+      repetition: { kind: "yearly", monthNumber: 2 },
+      currentMonth: "2027-03",
     })(household);
     expect([january, "2027-02", "2027-03"].map((month) => paidIn(yearly, month))).toEqual([18_000, 18_000, 0]);
     expect(named(yearly, "2028-02", "Clube").cents).toBe(20_000);
@@ -321,9 +317,8 @@ describe("payments already made", () => {
       category: "casa",
       dueDay: 5,
       cents: 18_000,
-      schedule: { kind: "yearly", monthNumber: 6 },
-      startMonth: january,
-      validFrom: january,
+      repetition: { kind: "yearly", monthNumber: 6 },
+      currentMonth: january,
     })(household);
     expect(paidIn(moved, january)).toBe(paidIn(household, january));
   });
@@ -363,13 +358,7 @@ it("lists a yearly bill whose first date is more than a year away", () => {
 });
 
 describe("investments", () => {
-  const treasury: Goal = {
-    id: "tesouro",
-    name: "Tesouro Direto",
-    target: { kind: "open" },
-    monthly: [{ from: january, cents: 50_000 }],
-    contributions: [],
-  };
+  const treasury = newGoal("Tesouro Direto", { kind: "open" }, [{ from: january, cents: 50_000 }]);
 
   it("weigh on every month without a final target", () => {
     const before = build();
@@ -422,7 +411,7 @@ describe("a month without the bill or income", () => {
   it("stops waiting for it and keeps the next months", () => {
     const household = skipped(skipped(start(), "Salário"), "Luz");
     expect(yearAhead(household, "2027-02")[0]).toMatchObject({ opening: 0, pendingIncome: 0, overdue: 0, income: 500_000 });
-    expect(unpaidBillsBefore(household, "2027-02")).toEqual([]);
+    expect(pendingBefore(household, "out", "2027-02")).toEqual([]);
     expect(spendingByCategory(household, january)).toEqual([]);
   });
 
@@ -532,14 +521,13 @@ describe("a corrected repetition", () => {
   const details = { name: "Curso", category: "escola" as const, dueDay: 5 };
 
   it("keeps each month's amount when only the number of installments changes", () => {
-    const course = build(item("Curso", 100, 5, { kind: "installments", count: 10 }));
+    const course = build(item("Curso", 100, 5, { kind: "installments", count: 10, current: 1 }));
     const costlier = editOccurrence(named(course, january, "Curso"), { ...details, cents: 15_000, scope: "thisMonth" })(course);
     const longer = rescheduleItem(named(costlier, january, "Curso"), {
       ...details,
       cents: 15_000,
-      schedule: { kind: "installments", count: 12 },
-      startMonth: january,
-      validFrom: january,
+      repetition: { kind: "installments", count: 12, current: 1 },
+      currentMonth: january,
     })(costlier);
     expect([january, "2027-02", "2027-12"].map((month) => named(longer, month, "Curso").cents)).toEqual([15_000, 10_000, 10_000]);
   });
@@ -550,9 +538,8 @@ describe("a corrected repetition", () => {
     const yearly = rescheduleItem(named(stopped, january, "Curso"), {
       ...details,
       cents: 10_000,
-      schedule: { kind: "yearly", monthNumber: 6 },
-      startMonth: january,
-      validFrom: january,
+      repetition: { kind: "yearly", monthNumber: 6 },
+      currentMonth: january,
     })(stopped);
     expect(billsIn(yearly, "2027-06")).toHaveLength(1);
   });

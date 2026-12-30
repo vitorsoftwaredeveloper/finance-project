@@ -1,22 +1,18 @@
 import { Check } from "lucide-react";
 import { type Day, dayNumber, monthName, monthOf } from "../../domain/calendar";
-import { settle } from "../../domain/changes";
+import { settle } from "../../domain/itemChanges";
 import { formatMoney } from "../../domain/money";
-import { type Occurrence, installmentIn, isSkipped } from "../../domain/occurrences";
+import { type Occurrence, isLate, isSkipped } from "../../domain/occurrences";
+import { installmentIn } from "../../domain/schedule";
 import { change } from "../../store/householdStore";
-
-const wording = {
-  in: { settled: "entrou", skipped: "Não entrou", late: "Era para entrar", action: "Marcar que entrou" },
-  out: { settled: "paga", skipped: "Não teve", late: "Venceu", action: "Marcar como paga" },
-};
+import { wording } from "./wording";
 
 function dueText(occurrence: Occurrence, today: Day) {
-  const { due, settledOn, item, month } = occurrence;
+  const { due, item, month } = occurrence;
   if (isSkipped(occurrence)) return `${wording[item.direction].skipped} em ${monthName(month)}`;
   if (due === today) return "Hoje";
   const day = monthOf(today) === month ? `dia ${dayNumber(due)}` : `${dayNumber(due)} de ${monthName(month)}`;
-  if (settledOn || due > today) return day.charAt(0).toUpperCase() + day.slice(1);
-  return `${wording[item.direction].late} ${day}`;
+  return isLate(occurrence, today) ? `${wording[item.direction].late} ${day}` : day.charAt(0).toUpperCase() + day.slice(1);
 }
 
 type OccurrenceRowProps = {
@@ -26,9 +22,9 @@ type OccurrenceRowProps = {
 };
 
 export function OccurrenceRow({ occurrence, today, onOpen }: OccurrenceRowProps) {
-  const { item, cents, month, settledOn, due } = occurrence;
+  const { item, cents, month, settledOn } = occurrence;
   const { settled, action } = wording[item.direction];
-  const overdue = !settledOn && due < today && item.direction === "out";
+  const overdue = isLate(occurrence, today) && item.direction === "out";
   const details = [
     dueText(occurrence, today),
     item.schedule.kind === "installments" && `parcela ${installmentIn(item, month)} de ${item.schedule.count}`,

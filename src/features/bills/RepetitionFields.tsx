@@ -1,7 +1,6 @@
-import type { PlannedItem, Schedule } from "../../domain/household";
-import { Choice, InputField, SelectField } from "../../ui/fields";
-import { monthOptions } from "./monthOptions";
-import type { Repetition } from "./repetition";
+import { type PlannedItem, type Schedule, limits } from "../../domain/household";
+import { Choice, InputField, MonthField } from "../../ui/fields";
+import type { RepetitionDraft } from "./repetitionDraft";
 
 const kinds: { value: Schedule["kind"]; label: string }[] = [
   { value: "monthly", label: "Todo mês" },
@@ -12,12 +11,12 @@ const kinds: { value: Schedule["kind"]; label: string }[] = [
 
 type RepetitionFieldsProps = {
   direction: PlannedItem["direction"];
-  value: Repetition;
-  onChange: (value: Repetition) => void;
+  value: RepetitionDraft;
+  onChange: (value: RepetitionDraft) => void;
 };
 
 export function RepetitionFields({ direction, value, onChange }: RepetitionFieldsProps) {
-  const update = (changes: Partial<Repetition>) => onChange({ ...value, ...changes });
+  const update = (changes: Partial<RepetitionDraft>) => onChange({ ...value, ...changes });
   return (
     <>
       <Choice
@@ -27,12 +26,12 @@ export function RepetitionFields({ direction, value, onChange }: RepetitionField
         onChange={(kind) => update({ kind })}
       />
       {value.kind === "yearly" && (
-        <SelectField label="Mês" value={value.yearlyMonth} options={monthOptions} onChange={(yearlyMonth) => update({ yearlyMonth })} />
+        <MonthField value={value.yearlyMonth} onChange={(yearlyMonth) => update({ yearlyMonth })} />
       )}
       {value.kind === "installments" && (
         <div className="grid grid-cols-2 items-end gap-3">
-          <InputField label="Parcela atual" type="number" inputMode="numeric" min={1} max={value.installmentCount || 600} required value={value.installment} onChange={(installment) => update({ installment })} />
-          <InputField label="Total de parcelas" type="number" inputMode="numeric" min={1} max={600} required value={value.installmentCount} onChange={(installmentCount) => update({ installmentCount })} />
+          <InputField label="Parcela atual" type="number" inputMode="numeric" min={1} max={value.installmentCount || limits.installments} required value={value.installment} onChange={(installment) => update({ installment })} />
+          <InputField label="Total de parcelas" type="number" inputMode="numeric" min={1} max={limits.installments} required value={value.installmentCount} onChange={(installmentCount) => update({ installmentCount })} />
         </div>
       )}
     </>
