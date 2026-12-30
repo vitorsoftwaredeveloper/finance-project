@@ -66,7 +66,7 @@ export function Shell() {
         ))}
       </nav>
 
-      <div className="min-w-0 pt-[env(safe-area-inset-top)]">
+      <div className="min-w-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         {problem === "notSaved" && (
           <p role="alert" className="bg-tomato px-4 py-3 text-center font-semibold text-paper">
             Não consegui salvar neste aparelho. <NavLink to={paths.settings} className="underline">Salve uma cópia</NavLink>.
