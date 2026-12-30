@@ -80,6 +80,14 @@ it("sets damaged data aside instead of losing it", async () => {
   expect(localStorage.getItem("meu-mes:danificado")).toBe("{ broken");
 });
 
+it("erases damaged data together with everything else", async () => {
+  localStorage.setItem("meu-mes", "{ broken");
+  const { eraseEverything, replaceHousehold } = await openApp();
+  replaceHousehold(sample());
+  eraseEverything();
+  expect(localStorage).toHaveLength(0);
+});
+
 it("warns when the browser refuses to save", async () => {
   const { replaceHousehold, useStore } = await openApp();
   const { renderHook, act } = await import("@testing-library/react");

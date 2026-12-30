@@ -6,7 +6,7 @@ import { formatMoney, formatMoneyInput, maxCents, parseMoney } from "../../domai
 import { costOfLiving, monthPlan } from "../../domain/summary";
 import { saveBackup } from "../../store/backup";
 import { useToday } from "../../store/clock";
-import { change, replaceHousehold, useHousehold } from "../../store/householdStore";
+import { change, eraseEverything, useHousehold } from "../../store/householdStore";
 import { type Theme, chooseTheme, themes, useTheme } from "../../store/theme";
 import { BigAmount } from "../../ui/BigAmount";
 import { Button } from "../../ui/Button";
@@ -117,7 +117,7 @@ export function SettingsPage() {
       {open === "opening" && <OpeningBalanceDialog title={openingTitle} openingCents={household.openingCents} onClose={close} />}
       {open === "erasing" && (
         <Dialog title="Apagar tudo?" onClose={close}>
-          <DialogForm submitLabel="Apagar tudo" onSubmit={() => replaceHousehold(null)}>
+          <DialogForm submitLabel="Apagar tudo" onSubmit={eraseEverything}>
             <p>Contas, gastos, sonhos e investimentos somem deste aparelho. Sem uma cópia, não dá para recuperar.</p>
           </DialogForm>
         </Dialog>

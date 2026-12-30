@@ -72,6 +72,15 @@ export function replaceHousehold(household: Household | null, message?: string) 
   if (household) void navigator.storage?.persist?.();
 }
 
+export function eraseEverything() {
+  replaceHousehold(null);
+  try {
+    localStorage.removeItem(damagedKey);
+  } catch {
+    return;
+  }
+}
+
 export function change(apply: Change, message?: string) {
   if (state.household) replaceHousehold(apply(state.household), message);
 }

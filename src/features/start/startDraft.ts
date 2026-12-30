@@ -18,4 +18,10 @@ export function writeDraft(answers: Answers) {
   }
 }
 
-export const clearDraft = () => sessionStorage.removeItem(draftKey);
+export function clearDraft() {
+  try {
+    sessionStorage.removeItem(draftKey);
+  } catch {
+    return;
+  }
+}
