@@ -265,3 +265,15 @@ it("shows both warnings when a month is tight and the bank is in the red", async
   expect(await screen.findByRole("heading", { name: /aperta/ })).toBeTruthy();
   expect(screen.getByText("Banco no vermelho o ano todo")).toBeTruthy();
 });
+
+it("collapses the menu, keeps every destination named and expands it again", async () => {
+  replaceHousehold(sample());
+  open("/");
+  await screen.findByRole("heading", { name: "Janeiro" });
+  press("Retrair menu");
+  const menu = within(screen.getAllByRole("navigation", { name: "Principal" })[0] as HTMLElement);
+  expect(menu.getAllByRole("link").map(({ title }) => title)).toEqual(["Início", "Contas", "Resumo", "Ano", "Investimentos", "Ajustes"]);
+  expect(menu.getByRole("button", { name: "Lançar gasto" })).toBeTruthy();
+  press("Expandir menu");
+  expect(screen.getByRole("button", { name: "Retrair menu" })).toBeTruthy();
+});

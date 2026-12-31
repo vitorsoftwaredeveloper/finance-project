@@ -15,7 +15,7 @@ export function Notice() {
   }, [notice, held]);
 
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 grid justify-items-center wide:bottom-6 wide:left-64">
+    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 grid justify-items-center wide:bottom-6 wide:left-[calc(var(--menu-width)+1rem)]">
       {notice && (
         <div
           key={notice.id}

@@ -1,8 +1,9 @@
-import { CalendarRange, ChartNoAxesColumn, House, ListChecks, type LucideIcon, Plus, Settings, TrendingUp } from "lucide-react";
+import { CalendarRange, ChartNoAxesColumn, House, ListChecks, type LucideIcon, PanelLeftClose, PanelLeftOpen, Plus, Settings, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Navigate, Outlet } from "react-router";
 import { paths } from "../../paths";
 import { useStore } from "../../store/householdStore";
+import { collapseMenu, useMenuCollapsed } from "../../store/menu";
 import { Button } from "../../ui/Button";
 import { ExpenseDialog } from "../expense/ExpenseDialog";
 import { Notice } from "./Notice";
@@ -32,37 +33,55 @@ const TabLink = ({ to, label, Icon }: Destination) => (
   </NavLink>
 );
 
-const SideLink = ({ to, label, Icon }: Destination) => (
+const SideLink = ({ to, label, Icon, collapsed }: Destination & { collapsed: boolean }) => (
   <NavLink
     to={to}
-    className="pressable flex min-h-12 items-center gap-3 rounded-xl px-4 text-soft hover:bg-mint aria-[current=page]:bg-mint aria-[current=page]:font-bold aria-[current=page]:text-green"
+    title={collapsed ? label : undefined}
+    className="pressable flex min-h-12 items-center gap-3 rounded-xl px-4 text-soft in-data-collapsed:justify-center in-data-collapsed:px-0 hover:bg-mint aria-[current=page]:bg-mint aria-[current=page]:font-bold aria-[current=page]:text-green"
   >
-    <Icon aria-hidden /> {label}
+    <Icon aria-hidden className="shrink-0" /> <span className="in-data-collapsed:sr-only">{label}</span>
   </NavLink>
 );
 
 export function Shell() {
   const { household, problem } = useStore();
+  const collapsed = useMenuCollapsed();
   const [addingExpense, setAddingExpense] = useState(false);
   if (!household) return <Navigate to={paths.start} replace />;
 
   const startExpense = () => setAddingExpense(true);
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const toggleLabel = collapsed ? "Expandir menu" : "Retrair menu";
 
   return (
-    <div className="grid min-h-dvh grid-rows-[1fr_auto] wide:grid-cols-[15rem_1fr] wide:grid-rows-1">
+    <div
+      data-collapsed={collapsed || undefined}
+      className="grid min-h-dvh grid-rows-[1fr_auto] [--menu-width:15rem] data-collapsed:[--menu-width:5rem] wide:grid-cols-[var(--menu-width)_1fr] wide:grid-rows-1"
+    >
       <a href="#conteudo" className="fixed top-2 left-2 z-20 -translate-y-20 rounded-xl bg-green px-4 py-3 text-on-green focus:translate-y-0">
         Pular para o conteúdo
       </a>
-      <nav aria-label="Principal" className="sticky top-0 hidden h-dvh content-start gap-1 overflow-y-auto border-r border-line bg-surface p-4 wide:grid">
-        <p className="px-4 py-3 text-xl font-bold text-green">Meu Mês</p>
+      <nav aria-label="Principal" className="sticky top-0 hidden h-dvh grid-cols-[minmax(0,1fr)] content-start gap-1 overflow-y-auto border-r border-line bg-surface p-4 wide:grid">
+        <div className="flex min-h-12 items-center justify-between in-data-collapsed:justify-center">
+          <p className="pl-4 text-xl font-bold text-green in-data-collapsed:hidden">Meu Mês</p>
+          <button
+            type="button"
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            onClick={() => collapseMenu(!collapsed)}
+            className="pressable grid min-h-12 w-12 max-w-full place-items-center rounded-xl text-soft hover:bg-mint"
+          >
+            <ToggleIcon aria-hidden />
+          </button>
+        </div>
         {[...beforeExpense, ...afterExpense].map((each) => (
-          <SideLink key={each.to} {...each} />
+          <SideLink key={each.to} {...each} collapsed={collapsed} />
         ))}
-        <Button onClick={startExpense} className="my-4">
-          <Plus aria-hidden /> Lançar gasto
+        <Button onClick={startExpense} title={collapsed ? "Lançar gasto" : undefined} className="my-4 in-data-collapsed:px-0!">
+          <Plus aria-hidden className="shrink-0" /> <span className="in-data-collapsed:sr-only">Lançar gasto</span>
         </Button>
         {secondary.map((each) => (
-          <SideLink key={each.to} {...each} />
+          <SideLink key={each.to} {...each} collapsed={collapsed} />
         ))}
       </nav>
 
